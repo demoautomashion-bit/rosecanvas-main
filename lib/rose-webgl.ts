@@ -544,6 +544,7 @@ uniform float uAspect;
 out vec2 vUv;
 out vec4 vColor;
 out float vBoost;
+out float vDepthFade;
 
 ${SHARED_TRANSFORM_GLSL}
 
@@ -572,6 +573,8 @@ void main() {
   vColor = aColor;
   // Soft traveling luminous shimmer along the rose petals & leaves
   vBoost = 1.0 + 0.14 * sin(uTime * 1.9 + aMeta.y * 3.2 - aMeta.z * 6.5);
+  // Subtle 3D depth separation: nearer phrases glow brighter, rear layers soften transparently
+  vDepthFade = mix(0.50, 1.05, smoothstep(-0.85, 0.75, v.z));
 }
 `
 
@@ -580,6 +583,7 @@ precision highp float;
 in vec2 vUv;
 in vec4 vColor;
 in float vBoost;
+in float vDepthFade;
 
 uniform sampler2D uAtlas;
 uniform float uZoom;
@@ -590,10 +594,10 @@ void main() {
   float texA = texture(uAtlas, vUv).a;
   float lo = mix(0.14, 0.30, smoothstep(1.2, 4.0, uZoom));
   float hi = mix(0.60, 0.56, smoothstep(1.2, 4.0, uZoom));
-  float alpha = smoothstep(lo, hi, texA) * vColor.a;
-  if (alpha < 0.05) discard;
+  float alpha = smoothstep(lo, hi, texA) * vColor.a * mix(0.68, 1.0, vDepthFade);
+  if (alpha < 0.04) discard;
 
-  fragColor = vec4(vColor.rgb * vBoost, alpha);
+  fragColor = vec4(vColor.rgb * vBoost * vDepthFade, alpha);
 }
 `
 
@@ -990,6 +994,7 @@ export class RoseWebGLEngine {
       languageCount: atlas.entries.length,
     }
 
+    gl.disable(gl.CULL_FACE)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
@@ -1312,13 +1317,9 @@ export class RoseWebGLEngine {
           const b = clamp((lerp(0.22, 0.58, v) + rimGlow * 0.68 + (isMajor ? 0.08 : 0.0)) * rowBright, 0, 1.0)
           const alpha = clamp((isRim ? 0.98 : isMajor ? 0.92 : 0.76) * lerp(0.62, 1.0, v) * sideFade, 0.45, 1.0)
 
-          // Outer face phrase (horizontal along ruffled contour)
+          // Single clean double-sided phrase per petal (visible from outside, inside, and top-down!)
           pushInstance(
-            {
-              x: pos.x + normal.x * 0.0024,
-              y: pos.y + normal.y * 0.0024,
-              z: pos.z + normal.z * 0.0024,
-            },
+            pos,
             rightDir,
             upDir,
             h,
@@ -1331,28 +1332,6 @@ export class RoseWebGLEngine {
             v,
             p.whorlT,
           )
-
-          // Inner cup face phrase (horizontal & left-to-right when looking into the rose from above!)
-          if (v >= 0.28 && (p.doubleFace || v >= 0.44)) {
-            pushInstance(
-              {
-                x: pos.x - normal.x * 0.0058,
-                y: pos.y - normal.y * 0.0058,
-                z: pos.z - normal.z * 0.0058,
-              },
-              { x: -rightDir.x, y: -rightDir.y, z: -rightDir.z },
-              upDir,
-              h,
-              clamp(r * 1.04, 0, 1.0),
-              clamp(g * 0.95, 0, 1.0),
-              clamp(b * 1.02, 0, 1.0),
-              alpha * 0.94,
-              0,
-              p.azimuth,
-              v,
-              p.whorlT,
-            )
-          }
 
           s += phraseW + h * 0.26
         }
@@ -1684,23 +1663,8 @@ export class RoseWebGLEngine {
     gl.uniform1f(this.uBgBloom, state.bloom)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    // 1b) Invisible depth-only occlusion pass (zero hard colored shapes; pure glowing text forms the rose!)
-    gl.enable(gl.DEPTH_TEST)
-    gl.depthMask(true)
-    gl.colorMask(false, false, false, false)
-    gl.useProgram(this.backingProg)
-    gl.bindVertexArray(this.backingVao)
-    gl.uniform1f(this.uBackBloom, state.bloom)
-    gl.uniform1f(this.uBackTime, state.time)
-    gl.uniform1f(this.uBackZoom, state.zoom)
-    gl.uniform2f(this.uBackPan, state.panX, state.panY)
-    gl.uniform1f(this.uBackYaw, state.yawOffset)
-    gl.uniform1f(this.uBackPitch, state.pitchOffset)
-    gl.uniform1f(this.uBackAspect, aspect)
-    gl.drawArrays(gl.TRIANGLES, 0, this.backingVertexCount)
-    gl.colorMask(true, true, true, true)
-
-    // 1c) Crisp GPU-instanced multilingual phrase quads
+    // 1b) Pure transparent double-sided glowing phrases (no backing blocker; visible from all 360° & top-down!)
+    gl.disable(gl.DEPTH_TEST)
     gl.depthMask(false)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(this.phraseProg)
