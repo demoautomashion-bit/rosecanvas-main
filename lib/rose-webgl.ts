@@ -371,9 +371,9 @@ void main() {
 
   vec3 col = vec3(0.024, 0.004, 0.039); // Deep purple-black #06010a
 
-  // Faint soft magenta radial glow behind the rose head (no grayish/green wash)
-  float pulse = 0.90 + 0.10 * sin(uTime * 0.85);
-  col += vec3(0.14, 0.014, 0.082) * exp(-rRose * rRose * 6.8) * pulse * (0.85 + 0.30 * uBloom);
+  // Soft lush magenta radial glow behind the rose head against #06010a
+  float pulse = 0.88 + 0.12 * sin(uTime * 0.85);
+  col += vec3(0.22, 0.022, 0.13) * exp(-rRose * rRose * 5.8) * pulse * (0.88 + 0.35 * uBloom);
 
   // Subtle deep vignette
   float vig = smoothstep(1.25, 0.25, length((uv - 0.5) * vec2(aspect * 0.65, 1.0)));
@@ -731,9 +731,10 @@ out vec4 fragColor;
 void main() {
   vec3 col = texture(uScene, vUv).rgb;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  // Selective bloom: only crisp pink-white curled petal rims & 4-point diamond stars sparkle
-  float mask = smoothstep(0.42, 0.92, lum);
-  fragColor = vec4(col * mask, 1.0);
+  // Rich selective bloom: glowing rose petals, bright curled rims & 4-point diamond stars
+  float mask = smoothstep(0.24, 0.78, lum);
+  vec3 boosted = col * mask * (1.0 + smoothstep(0.62, 1.0, lum) * 0.45);
+  fragColor = vec4(boosted, 1.0);
 }
 `
 
@@ -1729,20 +1730,21 @@ export class RoseWebGLEngine {
     gl.uniform1i(this.uBrightScene, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    // ── Pass 3: Two-iteration separable Gaussian blur for silky wide glow ──
+    // ── Pass 3: Three-iteration separable Gaussian blur for silky lush neon glow ──
     gl.useProgram(this.blurProg)
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
+      const spread = 1.15 + pass * 1.15
       // Horizontal
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomRT1.fbo)
       gl.bindTexture(gl.TEXTURE_2D, bloomRT0.tex)
       gl.uniform1i(this.uBlurTex, 0)
-      gl.uniform2f(this.uBlurDir, (1.15 + pass * 0.9) / bloomRT0.width, 0)
+      gl.uniform2f(this.uBlurDir, spread / bloomRT0.width, 0)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // Vertical
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomRT0.fbo)
       gl.bindTexture(gl.TEXTURE_2D, bloomRT1.tex)
       gl.uniform1i(this.uBlurTex, 0)
-      gl.uniform2f(this.uBlurDir, 0, (1.15 + pass * 0.9) / bloomRT0.height)
+      gl.uniform2f(this.uBlurDir, 0, spread / bloomRT0.height)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
 
@@ -1757,8 +1759,8 @@ export class RoseWebGLEngine {
     gl.bindTexture(gl.TEXTURE_2D, bloomRT0.tex)
     gl.uniform1i(this.uCompBloom, 1)
     gl.uniform1f(this.uCompTime, state.time)
-    // Dial glow slightly gentler at extreme zoom so tiny phrases remain ultra crisp
-    const bloomStrength = lerp(0.95, 0.42, smoothstep(1.8, 5.5, state.zoom))
+    // Rich glowing halo at normal view; eases smoothly at deep zoom so small letters stay razor crisp
+    const bloomStrength = lerp(1.48, 0.56, smoothstep(2.2, 7.5, state.zoom))
     gl.uniform1f(this.uCompStrength, bloomStrength)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 

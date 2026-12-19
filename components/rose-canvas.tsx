@@ -86,7 +86,8 @@ export function RoseCanvas() {
     }
 
     const clampPan = () => {
-      const maxPan = Math.max(0.25, (targetZoom - 0.65) * 0.85)
+      // Generous free panning so any petal, rim, or leaf can be centered easily at any zoom level
+      const maxPan = Math.max(0.85, (targetZoom - 0.35) * 1.45)
       targetPanX = clamp(targetPanX, -maxPan, maxPan)
       targetPanY = clamp(targetPanY, -maxPan, maxPan)
     }
@@ -118,19 +119,19 @@ export function RoseCanvas() {
         lastDragY = event.clientY
 
         if (dragMode === 'pan') {
-          targetPanX += (dx / width) * (2.0 / Math.max(0.5, targetZoom))
-          targetPanY -= (dy / height) * (2.0 / Math.max(0.5, targetZoom))
+          targetPanX += (dx / width) * (2.0 / Math.max(0.45, targetZoom))
+          targetPanY -= (dy / height) * (2.0 / Math.max(0.45, targetZoom))
           clampPan()
         } else {
-          // Full 360° free orbit from any angle (side, top-down into open petals, or underside)
-          baseYaw += dx * (Math.PI * 2 / Math.max(360, width * 0.85))
-          basePitch = clamp(basePitch + dy * (Math.PI / Math.max(360, height * 0.85)), -0.95, 1.38)
+          // Full 360° free orbit from any angle (side, straight top-down, or underside)
+          baseYaw += dx * (Math.PI * 2 / Math.max(320, width * 0.78))
+          basePitch = clamp(basePitch + dy * (Math.PI / Math.max(320, height * 0.78)), -1.42, 1.52)
         }
         return
       }
 
-      if (event.pointerType === 'mouse') {
-        // Effortless cursor-look: sweep cursor across screen to view from left, right, above, or below
+      if (event.pointerType === 'mouse' && targetZoom < 1.25) {
+        // Effortless cursor-look when unzoomed; freezes while zoomed in so you can inspect any phrase steadily
         const nx = clamp(event.clientX / width, 0, 1) * 2 - 1
         const ny = clamp(event.clientY / height, 0, 1) * 2 - 1
         hoverYaw = nx * 1.15
@@ -142,8 +143,8 @@ export function RoseCanvas() {
       hideHint()
       lastDragX = event.clientX
       lastDragY = event.clientY
-      // Right-click or Shift+drag pans when zoomed; primary drag / touch always orbits 360°
-      if (event.button === 2 || event.shiftKey) {
+      // Right-click / Shift+drag always pans; primary drag pans when zoomed in & orbits 360° when unzoomed
+      if (event.button === 2 || event.shiftKey || (event.button === 0 && targetZoom > 1.35 && !event.altKey)) {
         dragMode = 'pan'
       } else {
         dragMode = 'orbit'
@@ -165,19 +166,43 @@ export function RoseCanvas() {
     const onWheel = (event: WheelEvent) => {
       event.preventDefault()
       hideHint()
-      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
-      const nextZoom = clamp(targetZoom * factor, 0.75, 8.5)
+      const factor = event.deltaY < 0 ? 1.2 : 1 / 1.2
+      const nextZoom = clamp(targetZoom * factor, 0.65, 12.0)
       const ndcX = (event.clientX / width) * 2 - 1
       const ndcY = 1 - (event.clientY / height) * 2
       const invDelta = 1 / nextZoom - 1 / targetZoom
       targetPanX += ndcX * invDelta
       targetPanY += ndcY * invDelta
+      if (targetZoom < 1.25 && nextZoom >= 1.25) {
+        // Lock current look angle cleanly when entering zoom so view doesn't snap
+        baseYaw += hoverYaw
+        basePitch = clamp(basePitch + hoverPitch, -1.42, 1.52)
+        hoverYaw = 0
+        hoverPitch = 0
+      }
       targetZoom = nextZoom
       clampPan()
     }
 
-    const onDoubleClick = () => {
-      resetViewRef.current?.()
+    const onDoubleClick = (event: MouseEvent) => {
+      hideHint()
+      if (targetZoom > 1.8) {
+        resetViewRef.current?.()
+      } else {
+        // Double-click any spot to zoom straight into it
+        const nextZoom = 3.2
+        const ndcX = (event.clientX / width) * 2 - 1
+        const ndcY = 1 - (event.clientY / height) * 2
+        const invDelta = 1 / nextZoom - 1 / targetZoom
+        baseYaw += hoverYaw
+        basePitch = clamp(basePitch + hoverPitch, -1.42, 1.52)
+        hoverYaw = 0
+        hoverPitch = 0
+        targetPanX += ndcX * invDelta
+        targetPanY += ndcY * invDelta
+        targetZoom = nextZoom
+        clampPan()
+      }
     }
 
     const onTouchStart = (event: TouchEvent) => {
@@ -200,7 +225,7 @@ export function RoseCanvas() {
         const nextDist = Math.hypot(dx, dy)
         const scaleChange = nextDist / Math.max(10, activeTouchDist)
         activeTouchDist = nextDist
-        targetZoom = clamp(targetZoom * scaleChange, 0.75, 8.5)
+        targetZoom = clamp(targetZoom * scaleChange, 0.65, 12.0)
 
         const cx = (event.touches[0].clientX + event.touches[1].clientX) * 0.5
         const cy = (event.touches[0].clientY + event.touches[1].clientY) * 0.5
@@ -260,7 +285,7 @@ export function RoseCanvas() {
       currentPanY = lerp(currentPanY, targetPanY, camEase)
 
       const desiredYaw = baseYaw + hoverYaw + (!hasInteracted && !prefersReducedMotion ? Math.sin(elapsed * 0.32) * 0.22 : 0)
-      const desiredPitch = clamp(basePitch + hoverPitch, -1.05, 1.42)
+      const desiredPitch = clamp(basePitch + hoverPitch, -1.42, 1.52)
       currentYaw = lerp(currentYaw, desiredYaw, camEase)
       currentPitch = lerp(currentPitch, desiredPitch, camEase)
 
@@ -397,7 +422,7 @@ export function RoseCanvas() {
       )}
 
       <p ref={hintRef} className="rose-hint">
-        Move or drag to orbit 360° · Scroll or pinch to zoom · Right-drag to pan
+        Drag to orbit 360° · Scroll/pinch up to 12× · Double-click any spot to zoom · Drag to pan when zoomed
       </p>
     </main>
   )
