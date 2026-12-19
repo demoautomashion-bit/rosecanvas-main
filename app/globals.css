@@ -4,6 +4,7 @@
   --color-background: #000000;
   --color-foreground: #f4f4f5;
   --font-sans: var(--font-noto-sans), "Noto Sans", Arial, system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif), "Noto Serif", Georgia, "Times New Roman", serif;
 }
 
 :root {

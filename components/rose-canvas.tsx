@@ -22,9 +22,10 @@ export function RoseCanvas() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const computedFont =
-      getComputedStyle(document.body).fontFamily ||
-      '"Noto Sans", system-ui, sans-serif'
+    const rootStyle = getComputedStyle(document.documentElement)
+    const serifStack = rootStyle.getPropertyValue('--font-noto-serif').trim()
+    const sansStack = getComputedStyle(document.body).fontFamily || '"Noto Sans", sans-serif'
+    const computedFont = serifStack ? `${serifStack}, ${sansStack}` : `Georgia, ${sansStack}`
 
     let engine: RoseWebGLEngine
     try {
@@ -78,218 +79,218 @@ export function RoseCanvas() {
     let elapsed = 0
 
     const hideHint = () => {
-        if (!hasInteracted) {
-          hasInteracted = true
-          hintRef.current?.classList.add('rose-hint-hidden')
+      if (!hasInteracted) {
+        hasInteracted = true
+        hintRef.current?.classList.add('rose-hint-hidden')
+      }
+    }
+
+    const clampPan = () => {
+      const maxPan = Math.max(0.25, (targetZoom - 0.65) * 0.85)
+      targetPanX = clamp(targetPanX, -maxPan, maxPan)
+      targetPanY = clamp(targetPanY, -maxPan, maxPan)
+    }
+
+    resetViewRef.current = () => {
+      targetZoom = 1.0
+      targetPanX = 0
+      targetPanY = 0
+      baseYaw = 0
+      basePitch = 0.14
+      hoverYaw = 0
+      hoverPitch = 0
+    }
+
+    const resize = () => {
+      width = Math.max(1, window.innerWidth)
+      height = Math.max(1, window.innerHeight)
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      engine.resize(width, height, dpr)
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (dragMode !== 'none') {
+        const dx = event.clientX - lastDragX
+        const dy = event.clientY - lastDragY
+        lastDragX = event.clientX
+        lastDragY = event.clientY
+
+        if (dragMode === 'pan') {
+          targetPanX += (dx / width) * (2.0 / Math.max(0.5, targetZoom))
+          targetPanY -= (dy / height) * (2.0 / Math.max(0.5, targetZoom))
+          clampPan()
+        } else {
+          // Full 360° free orbit from any angle (side, top-down into open petals, or underside)
+          baseYaw += dx * (Math.PI * 2 / Math.max(360, width * 0.85))
+          basePitch = clamp(basePitch + dy * (Math.PI / Math.max(360, height * 0.85)), -0.95, 1.38)
+        }
+        return
+      }
+
+      if (event.pointerType === 'mouse') {
+        // Effortless cursor-look: sweep cursor across screen to view from left, right, above, or below
+        const nx = clamp(event.clientX / width, 0, 1) * 2 - 1
+        const ny = clamp(event.clientY / height, 0, 1) * 2 - 1
+        hoverYaw = nx * 1.15
+        hoverPitch = ny * 0.72
+      }
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      hideHint()
+      lastDragX = event.clientX
+      lastDragY = event.clientY
+      // Right-click or Shift+drag pans when zoomed; primary drag / touch always orbits 360°
+      if (event.button === 2 || event.shiftKey) {
+        dragMode = 'pan'
+      } else {
+        dragMode = 'orbit'
+      }
+      canvas.setPointerCapture?.(event.pointerId)
+    }
+
+    const onPointerUp = (event: PointerEvent) => {
+      dragMode = 'none'
+      if (canvas.hasPointerCapture?.(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId)
+      }
+    }
+
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      hideHint()
+      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
+      const nextZoom = clamp(targetZoom * factor, 0.75, 8.5)
+      const ndcX = (event.clientX / width) * 2 - 1
+      const ndcY = 1 - (event.clientY / height) * 2
+      const invDelta = 1 / nextZoom - 1 / targetZoom
+      targetPanX += ndcX * invDelta
+      targetPanY += ndcY * invDelta
+      targetZoom = nextZoom
+      clampPan()
+    }
+
+    const onDoubleClick = () => {
+      resetViewRef.current?.()
+    }
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length === 2) {
+        const dx = event.touches[0].clientX - event.touches[1].clientX
+        const dy = event.touches[0].clientY - event.touches[1].clientY
+        activeTouchDist = Math.hypot(dx, dy)
+        lastTouchCenterX = (event.touches[0].clientX + event.touches[1].clientX) * 0.5
+        lastTouchCenterY = (event.touches[0].clientY + event.touches[1].clientY) * 0.5
+        dragMode = 'none'
+      }
+    }
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length === 2 && activeTouchDist !== null) {
+        event.preventDefault()
+        hideHint()
+        const dx = event.touches[0].clientX - event.touches[1].clientX
+        const dy = event.touches[0].clientY - event.touches[1].clientY
+        const nextDist = Math.hypot(dx, dy)
+        const scaleChange = nextDist / Math.max(10, activeTouchDist)
+        activeTouchDist = nextDist
+        targetZoom = clamp(targetZoom * scaleChange, 0.75, 8.5)
+
+        const cx = (event.touches[0].clientX + event.touches[1].clientX) * 0.5
+        const cy = (event.touches[0].clientY + event.touches[1].clientY) * 0.5
+        targetPanX += ((cx - lastTouchCenterX) / width) * (2.0 / Math.max(0.5, targetZoom))
+        targetPanY -= ((cy - lastTouchCenterY) / height) * (2.0 / Math.max(0.5, targetZoom))
+        lastTouchCenterX = cx
+        lastTouchCenterY = cy
+        clampPan()
+      }
+    }
+
+    const onTouchEnd = () => {
+      activeTouchDist = null
+    }
+
+    const renderLoop = (now: number) => {
+      rafId = requestAnimationFrame(renderLoop)
+      const dt = lastTime === 0 ? 1 / 60 : Math.min((now - lastTime) / 1000, 0.05)
+      lastTime = now
+
+      if (!prefersReducedMotion) {
+        elapsed += dt
+        if (autoBloomRef.current) {
+          // Graceful continuous bud <-> full bloom breathing cycle
+          const autoVal = 0.50 - 0.42 * Math.cos(elapsed * 0.52)
+          targetBloomRef.current = autoVal
+          setBloomUi(Math.round(autoVal * 100))
         }
       }
 
-      const clampPan = () => {
-        const maxPan = Math.max(0.25, (targetZoom - 0.65) * 0.85)
-        targetPanX = clamp(targetPanX, -maxPan, maxPan)
-        targetPanY = clamp(targetPanY, -maxPan, maxPan)
-      }
+      const ease = prefersReducedMotion ? 1 : 1 - Math.exp(-5.5 * dt)
+      const camEase = prefersReducedMotion ? 1 : 1 - Math.exp(-8.5 * dt)
 
-      resetViewRef.current = () => {
-        targetZoom = 1.0
-        targetPanX = 0
-        targetPanY = 0
-        baseYaw = 0
-        basePitch = 0.14
-        hoverYaw = 0
-        hoverPitch = 0
-      }
+      currentBloom = lerp(currentBloom, targetBloomRef.current, ease)
+      currentZoom = lerp(currentZoom, targetZoom, camEase)
+      currentPanX = lerp(currentPanX, targetPanX, camEase)
+      currentPanY = lerp(currentPanY, targetPanY, camEase)
 
-      const resize = () => {
-        width = Math.max(1, window.innerWidth)
-        height = Math.max(1, window.innerHeight)
-        dpr = Math.min(window.devicePixelRatio || 1, 2)
-        canvas.style.width = `${width}px`
-        canvas.style.height = `${height}px`
-        engine.resize(width, height, dpr)
-      }
+      const desiredYaw = baseYaw + hoverYaw + (!hasInteracted && !prefersReducedMotion ? Math.sin(elapsed * 0.32) * 0.22 : 0)
+      const desiredPitch = clamp(basePitch + hoverPitch, -1.05, 1.42)
+      currentYaw = lerp(currentYaw, desiredYaw, camEase)
+      currentPitch = lerp(currentPitch, desiredPitch, camEase)
 
-      const onPointerMove = (event: PointerEvent) => {
-          if (dragMode !== 'none') {
-            const dx = event.clientX - lastDragX
-            const dy = event.clientY - lastDragY
-            lastDragX = event.clientX
-            lastDragY = event.clientY
+      engine.render(
+        {
+          bloom: clamp(currentBloom, 0, 1),
+          zoom: currentZoom,
+          panX: currentPanX,
+          panY: currentPanY,
+          yawOffset: currentYaw,
+          pitchOffset: currentPitch,
+          time: elapsed,
+        },
+        width,
+        height,
+        dpr,
+      )
+    }
 
-              if (dragMode === 'pan') {
-                targetPanX += (dx / width) * (2.0 / Math.max(0.5, targetZoom))
-                targetPanY -= (dy / height) * (2.0 / Math.max(0.5, targetZoom))
-                clampPan()
-              } else {
-                // Full 360° free orbit from any angle (side, top-down into open petals, or underside)
-                baseYaw += dx * (Math.PI * 2 / Math.max(360, width * 0.85))
-                basePitch = clamp(basePitch + dy * (Math.PI / Math.max(360, height * 0.85)), -0.95, 1.38)
-              }
-              return
-            }
+    resize()
+    window.addEventListener('resize', resize)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('pointerup', onPointerUp)
+    canvas.addEventListener('pointercancel', onPointerUp)
+    canvas.addEventListener('contextmenu', onContextMenu)
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    canvas.addEventListener('dblclick', onDoubleClick)
+    canvas.addEventListener('touchstart', onTouchStart, { passive: true })
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false })
+    canvas.addEventListener('touchend', onTouchEnd)
+    rafId = requestAnimationFrame(renderLoop)
 
-            if (event.pointerType === 'mouse') {
-              // Effortless cursor-look: sweep cursor across screen to view from left, right, above, or below
-              const nx = clamp(event.clientX / width, 0, 1) * 2 - 1
-              const ny = clamp(event.clientY / height, 0, 1) * 2 - 1
-              hoverYaw = nx * 1.15
-              hoverPitch = ny * 0.72
-            }
-          }
-
-          const onPointerDown = (event: PointerEvent) => {
-            hideHint()
-            lastDragX = event.clientX
-            lastDragY = event.clientY
-            // Right-click or Shift+drag pans when zoomed; primary drag / touch always orbits 360°
-            if (event.button === 2 || event.shiftKey) {
-              dragMode = 'pan'
-            } else {
-              dragMode = 'orbit'
-            }
-            canvas.setPointerCapture?.(event.pointerId)
-          }
-
-          const onPointerUp = (event: PointerEvent) => {
-            dragMode = 'none'
-            if (canvas.hasPointerCapture?.(event.pointerId)) {
-              canvas.releasePointerCapture(event.pointerId)
-            }
-          }
-
-          const onContextMenu = (event: MouseEvent) => {
-            event.preventDefault()
-          }
-
-          const onWheel = (event: WheelEvent) => {
-            event.preventDefault()
-            hideHint()
-            const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
-            const nextZoom = clamp(targetZoom * factor, 0.75, 8.5)
-            const ndcX = (event.clientX / width) * 2 - 1
-            const ndcY = 1 - (event.clientY / height) * 2
-            const invDelta = 1 / nextZoom - 1 / targetZoom
-            targetPanX += ndcX * invDelta
-            targetPanY += ndcY * invDelta
-            targetZoom = nextZoom
-            clampPan()
-          }
-
-          const onDoubleClick = () => {
-            resetViewRef.current?.()
-          }
-
-          const onTouchStart = (event: TouchEvent) => {
-            if (event.touches.length === 2) {
-              const dx = event.touches[0].clientX - event.touches[1].clientX
-              const dy = event.touches[0].clientY - event.touches[1].clientY
-              activeTouchDist = Math.hypot(dx, dy)
-              lastTouchCenterX = (event.touches[0].clientX + event.touches[1].clientX) * 0.5
-              lastTouchCenterY = (event.touches[0].clientY + event.touches[1].clientY) * 0.5
-              dragMode = 'none'
-            }
-          }
-
-          const onTouchMove = (event: TouchEvent) => {
-            if (event.touches.length === 2 && activeTouchDist !== null) {
-              event.preventDefault()
-              hideHint()
-              const dx = event.touches[0].clientX - event.touches[1].clientX
-              const dy = event.touches[0].clientY - event.touches[1].clientY
-              const nextDist = Math.hypot(dx, dy)
-              const scaleChange = nextDist / Math.max(10, activeTouchDist)
-              activeTouchDist = nextDist
-              targetZoom = clamp(targetZoom * scaleChange, 0.75, 8.5)
-
-              const cx = (event.touches[0].clientX + event.touches[1].clientX) * 0.5
-              const cy = (event.touches[0].clientY + event.touches[1].clientY) * 0.5
-              targetPanX += ((cx - lastTouchCenterX) / width) * (2.0 / Math.max(0.5, targetZoom))
-              targetPanY -= ((cy - lastTouchCenterY) / height) * (2.0 / Math.max(0.5, targetZoom))
-              lastTouchCenterX = cx
-              lastTouchCenterY = cy
-              clampPan()
-            }
-          }
-
-          const onTouchEnd = () => {
-            activeTouchDist = null
-          }
-
-          const renderLoop = (now: number) => {
-            rafId = requestAnimationFrame(renderLoop)
-            const dt = lastTime === 0 ? 1 / 60 : Math.min((now - lastTime) / 1000, 0.05)
-            lastTime = now
-
-            if (!prefersReducedMotion) {
-              elapsed += dt
-                if (autoBloomRef.current) {
-                  // Graceful continuous bud <-> full bloom breathing cycle
-                  const autoVal = 0.50 - 0.42 * Math.cos(elapsed * 0.52)
-                  targetBloomRef.current = autoVal
-                  setBloomUi(Math.round(autoVal * 100))
-                }
-              }
-
-              const ease = prefersReducedMotion ? 1 : 1 - Math.exp(-5.5 * dt)
-              const camEase = prefersReducedMotion ? 1 : 1 - Math.exp(-8.5 * dt)
-
-              currentBloom = lerp(currentBloom, targetBloomRef.current, ease)
-              currentZoom = lerp(currentZoom, targetZoom, camEase)
-              currentPanX = lerp(currentPanX, targetPanX, camEase)
-              currentPanY = lerp(currentPanY, targetPanY, camEase)
-
-              const desiredYaw = baseYaw + hoverYaw + (!hasInteracted && !prefersReducedMotion ? Math.sin(elapsed * 0.32) * 0.22 : 0)
-              const desiredPitch = clamp(basePitch + hoverPitch, -1.05, 1.42)
-              currentYaw = lerp(currentYaw, desiredYaw, camEase)
-              currentPitch = lerp(currentPitch, desiredPitch, camEase)
-
-              engine.render(
-                {
-                  bloom: clamp(currentBloom, 0, 1),
-                  zoom: currentZoom,
-                  panX: currentPanX,
-                  panY: currentPanY,
-                  yawOffset: currentYaw,
-                  pitchOffset: currentPitch,
-                  time: elapsed,
-                },
-                width,
-                height,
-                dpr,
-              )
-            }
-
-            resize()
-            window.addEventListener('resize', resize)
-            canvas.addEventListener('pointermove', onPointerMove)
-            canvas.addEventListener('pointerdown', onPointerDown)
-            canvas.addEventListener('pointerup', onPointerUp)
-            canvas.addEventListener('pointercancel', onPointerUp)
-            canvas.addEventListener('contextmenu', onContextMenu)
-            canvas.addEventListener('wheel', onWheel, { passive: false })
-            canvas.addEventListener('dblclick', onDoubleClick)
-            canvas.addEventListener('touchstart', onTouchStart, { passive: true })
-            canvas.addEventListener('touchmove', onTouchMove, { passive: false })
-            canvas.addEventListener('touchend', onTouchEnd)
-            rafId = requestAnimationFrame(renderLoop)
-
-            return () => {
-              cancelAnimationFrame(rafId)
-              window.removeEventListener('resize', resize)
-              canvas.removeEventListener('pointermove', onPointerMove)
-              canvas.removeEventListener('pointerdown', onPointerDown)
-              canvas.removeEventListener('pointerup', onPointerUp)
-              canvas.removeEventListener('pointercancel', onPointerUp)
-              canvas.removeEventListener('contextmenu', onContextMenu)
-              canvas.removeEventListener('wheel', onWheel)
-              canvas.removeEventListener('dblclick', onDoubleClick)
-              canvas.removeEventListener('touchstart', onTouchStart)
-              canvas.removeEventListener('touchmove', onTouchMove)
-              canvas.removeEventListener('touchend', onTouchEnd)
-              reducedMotionQuery.removeEventListener('change', onMotionChange)
-              engine.dispose()
-            }
-          }, [])
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', resize)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerUp)
+      canvas.removeEventListener('contextmenu', onContextMenu)
+      canvas.removeEventListener('wheel', onWheel)
+      canvas.removeEventListener('dblclick', onDoubleClick)
+      canvas.removeEventListener('touchstart', onTouchStart)
+      canvas.removeEventListener('touchmove', onTouchMove)
+      canvas.removeEventListener('touchend', onTouchEnd)
+      reducedMotionQuery.removeEventListener('change', onMotionChange)
+      engine.dispose()
+    }
+  }, [])
 
   const handleSliderChange = (value: number) => {
     autoBloomRef.current = false

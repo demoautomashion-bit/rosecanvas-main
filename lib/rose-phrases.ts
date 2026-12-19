@@ -173,7 +173,7 @@ export function buildPhraseAtlas(fontFamily: string): RosePhraseAtlas {
   const cellHeight = 66
   const maxDrawW = 540
 
-  ctx.font = `700 ${fontSize}px ${fontFamily}, "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans CJK SC", "Segoe UI", system-ui, sans-serif`
+  ctx.font = `600 ${fontSize}px ${fontFamily}, "Noto Serif", Georgia, "Times New Roman", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans CJK SC", serif`
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#ffffff'

@@ -282,22 +282,28 @@ function evaluatePetalRest(p: PetalDef, u: number, v: number): Vec3 {
     Math.pow(Math.sin(Math.pow(v, 0.66) * Math.PI), 0.58) *
     (0.32 + 0.68 * smoothstep(0, 0.34, v))
 
-  // Gentle soft scallop crest along the top lip
+  // Organic 2-3 lobe ruffled crest along the upper petal margin (matching reference top-down silhouette)
+  const ruffleFade = smoothstep(0.42, 0.98, v)
   const crestWave =
-    Math.pow(v, 3.0) *
-    (Math.cos(u * Math.PI * 0.5) * 0.05 + Math.sin(u * 4.2 + p.waveSeed) * 0.015)
+  Math.pow(v, 2.4) *
+    (Math.cos(u * Math.PI * 0.5) * 0.048 +
+      Math.sin(u * Math.PI * 2.5 + p.waveSeed) * 0.022 * ruffleFade)
 
   const localHeight = v * p.height + crestWave
 
-  // Cupped cylindrical wrapping around the rose core + slight rolled rim lip
-  const radialBase = p.baseRadius + belly * (0.12 + p.whorl * 0.030)
+  // Cupped cylindrical wrapping + gentle radial ruffle waves along the curled upper lip
+  const radialBase = p.baseRadius + belly * (0.115 + p.whorl * 0.032)
   const closedShift = Math.sin(p.closedFlare) * v * p.height * 0.38
-  const rimCurve = v > 0.76 ? Math.pow((v - 0.76) / 0.24, 2) * 0.035 * (1 - 0.35 * u * u) : 0
+  const rimCurve = v > 0.74 ? Math.pow((v - 0.74) / 0.26, 2) * 0.042 * (1 - 0.28 * u * u) : 0
+  const radialRuffle =
+    ruffleFade * Math.cos(u * Math.PI * 2.2 + p.waveSeed * 1.3) * (0.014 + p.whorlT * 0.018)
   const cupIndent = -u * u * p.cupDepth * Math.sin(v * Math.PI * 0.92)
 
-  const wrapAngle = (u * 0.5 * shoulderWidth) / Math.max(0.16, radialBase + 0.07)
-  const r = Math.max(0.015, radialBase + closedShift + rimCurve + cupIndent)
-  const finalAz = p.azimuth + wrapAngle
+  // Tighter spiral curl on the innermost heart petals
+  const spiralTwist = p.whorl <= 1 ? (1 - v) * 0.16 + Math.sin(v * Math.PI) * 0.10 : 0
+  const wrapAngle = (u * 0.5 * shoulderWidth) / Math.max(0.15, radialBase + 0.07)
+  const r = Math.max(0.014, radialBase + closedShift + rimCurve + radialRuffle + cupIndent)
+  const finalAz = p.azimuth + wrapAngle + spiralTwist
 
   return {
     x: Math.cos(finalAz) * r,
@@ -1049,16 +1055,17 @@ export class RoseWebGLEngine {
       pushVert(p01, n, c1[0], c1[1], c1[2], c1[3], meta1[0], meta1[1], meta1[2], meta1[3])
     }
 
-    const uSegs = 8
+    const uSegs = 10
     const vSegs = 10
     for (const p of petals) {
       for (let iv = 0; iv < vSegs; iv++) {
         const v0 = iv / vSegs
         const v1 = (iv + 1) / vSegs
-        const shade0 = lerp(0.11, 0.28 + p.whorlT * 0.08, v0)
-        const shade1 = lerp(0.11, 0.28 + p.whorlT * 0.08, v1)
-        const c0: [number, number, number, number] = [shade0 * 0.88, shade0 * 0.09, shade0 * 0.36, 0.96]
-        const c1: [number, number, number, number] = [shade1 * 1.0, shade1 * 0.16, shade1 * 0.48, 0.96]
+        // Deep dark plum-burgundy in petal crevices -> warm rose-magenta near ruffled upper rim
+        const shade0 = lerp(0.055, 0.24 + p.whorlT * 0.07, Math.pow(v0, 1.35))
+        const shade1 = lerp(0.055, 0.24 + p.whorlT * 0.07, Math.pow(v1, 1.35))
+        const c0: [number, number, number, number] = [shade0 * 0.92, shade0 * 0.08, shade0 * 0.38, 0.98]
+        const c1: [number, number, number, number] = [shade1 * 1.02, shade1 * 0.14, shade1 * 0.48, 0.98]
         for (let iu = 0; iu < uSegs; iu++) {
           const u0 = lerp(-1, 1, iu / uSegs)
           const u1 = lerp(-1, 1, (iu + 1) / uSegs)
@@ -1226,289 +1233,336 @@ export class RoseWebGLEngine {
       )
     }
 
-    // 1) 33 cupped rose petals (+ subtle inner-face shimmer on core whorls for breathtaking top-down view!)
+    // 1) 33 cupped rose petals: horizontal concentric contour rows (alternating large & micro serif rows)
+    const arcSamples = 28
+    const arcPts: Vec3[] = Array.from({ length: arcSamples + 1 }, () => ({ x: 0, y: 0, z: 0 }))
+    const arcCum = new Float32Array(arcSamples + 1)
+    const arcUs = new Float32Array(arcSamples + 1)
+
     for (const p of petals) {
-      const cols = p.whorl <= 1 ? 14 : 16
-      const rows = Math.max(16, Math.round(p.phraseTarget / cols))
-      for (let row = 0; row < rows; row++) {
-        const vBase = (row + 0.5) / rows
-        for (let col = 0; col < cols; col++) {
-          const uBase = lerp(-0.94, 0.94, (col + 0.5) / cols)
-          const u = clamp(uBase + (rng() - 0.5) * 0.08, -0.97, 0.97)
-          const v = clamp(vBase + (rng() - 0.5) * 0.032, 0.02, 0.995)
+          const rowCount = p.whorl <= 1 ? 30 : p.whorl <= 3 ? 38 : 42
+          for (let row = 0; row < rowCount; row++) {
+            const isRim = row === rowCount - 1
+            const isMajor = !isRim && row % 2 === 0
+            const v = isRim ? 0.982 : lerp(0.14, 0.955, row / (rowCount - 1))
 
-          const pos = evaluatePetalRest(p, u, v)
-          const pUp = evaluatePetalRest(p, u, Math.min(1, v + 0.025))
-          const pSide = evaluatePetalRest(p, clamp(u + 0.03, -1, 1), v)
+            // Sample horizontal arc length across this petal's width at height v
+            let totalArc = 0
+            arcCum[0] = 0
+            for (let k = 0; k <= arcSamples; k++) {
+              const u = lerp(-0.93, 0.93, k / arcSamples)
+              arcUs[k] = u
+              const pt = evaluatePetalRest(p, u, v)
+              arcPts[k] = pt
+              if (k > 0) {
+                const prev = arcPts[k - 1]
+                totalArc += Math.hypot(pt.x - prev.x, pt.y - prev.y, pt.z - prev.z)
+                arcCum[k] = totalArc
+              }
+            }
+            if (totalArc < 0.025) continue
 
-          const rightDir = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
-          let sideDir = normalize({ x: pSide.x - pos.x, y: pSide.y - pos.y, z: pSide.z - pos.z })
-          let normal = normalize(cross(rightDir, sideDir))
-          if (normal.x * pos.x + normal.z * pos.z < 0) {
-            normal = { x: -normal.x, y: -normal.y, z: -normal.z }
-            sideDir = { x: -sideDir.x, y: -sideDir.y, z: -sideDir.z }
+            const sizeScale = 0.84 + p.whorlT * 0.24
+            const hBase = isRim
+              ? 0.0068 * sizeScale
+              : isMajor
+                ? 0.0112 * sizeScale
+                : 0.0056 * sizeScale
+
+            // Shade from deep plum-crimson in lower cup to luminous blush-white on ruffled upper lip
+            const rimGlow = smoothstep(0.68, 0.985, v)
+            const rowBright = isRim ? 1.24 : isMajor ? 1.05 : 0.78
+            const coreBoost = 0.56 + 0.44 * p.whorlT
+
+            let s = hBase * 0.45
+            while (s < totalArc - hBase * 0.4) {
+              const entry = atlasEntries[langCursor % atlasEntries.length]
+              const h = hBase * (0.94 + rng() * 0.12)
+              const phraseW = h * entry.aspect
+              const centerS = s + phraseW * 0.5
+              if (centerS + phraseW * 0.42 > totalArc) break
+
+              // Find uMid at centerS
+              let lo = 0
+              let hi = arcSamples
+              while (hi - lo > 1) {
+                const mid = (lo + hi) >> 1
+                if (arcCum[mid] <= centerS) lo = mid
+                else hi = mid
+              }
+              const seg = arcCum[hi] - arcCum[lo]
+              const frac = seg > 1e-5 ? (centerS - arcCum[lo]) / seg : 0
+              const uMid = lerp(arcUs[lo], arcUs[hi], frac)
+
+              const pos = evaluatePetalRest(p, uMid, v)
+              const pRight = evaluatePetalRest(p, clamp(uMid + 0.03, -1, 1), v)
+              const pUp = evaluatePetalRest(p, uMid, Math.min(1, v + 0.025))
+
+              const rightDir = normalize({ x: pRight.x - pos.x, y: pRight.y - pos.y, z: pRight.z - pos.z })
+              const upDir = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
+              // Cross(up, right) points outward on front-facing petal parameterization; verify against radial axis
+              let normal = normalize(cross(upDir, rightDir))
+              if (normal.x * pos.x + normal.z * pos.z < 0) {
+                normal = { x: -normal.x, y: -normal.y, z: -normal.z }
+              }
+
+              const sideFade = 1.0 - Math.pow(Math.abs(uMid), 3.0) * 0.18
+              const r = clamp((lerp(0.68, 1.0, v * 0.9) * coreBoost + rimGlow * 0.52) * rowBright, 0, 1.0)
+              const g = clamp((lerp(0.11, 0.30, v) + rimGlow * 0.72 + (isMajor ? 0.12 : 0.0)) * rowBright, 0, 1.0)
+              const b = clamp((lerp(0.32, 0.62, v) + rimGlow * 0.64 + (isMajor ? 0.08 : 0.0)) * rowBright, 0, 1.0)
+              const alpha = clamp((isRim ? 0.96 : isMajor ? 0.92 : 0.78) * sideFade, 0.55, 1.0)
+
+              // Outer face phrase (horizontal along ruffled contour)
+              pushInstance(
+                {
+                  x: pos.x + normal.x * 0.0024,
+                  y: pos.y + normal.y * 0.0024,
+                  z: pos.z + normal.z * 0.0024,
+                },
+                rightDir,
+                upDir,
+                h,
+                r,
+                g,
+                b,
+                alpha,
+                0,
+                p.azimuth,
+                v,
+                p.whorlT,
+              )
+
+                // Inner cup face phrase (horizontal & left-to-right when looking into the rose from above!)
+                if (v >= 0.28 && (p.doubleFace || v >= 0.44)) {
+                  pushInstance(
+                    {
+                      x: pos.x - normal.x * 0.0058,
+                      y: pos.y - normal.y * 0.0058,
+                      z: pos.z - normal.z * 0.0058,
+                    },
+                    { x: -rightDir.x, y: -rightDir.y, z: -rightDir.z },
+                    upDir,
+                    h,
+                    clamp(r * 1.04, 0, 1.0),
+                    clamp(g * 0.95, 0, 1.0),
+                    clamp(b * 1.02, 0, 1.0),
+                    alpha * 0.94,
+                    0,
+                    p.azimuth,
+                    v,
+                    p.whorlT,
+                  )
+                }
+
+                s += phraseW + h * 0.45
+              }
+            }
           }
 
-          const rim = smoothstep(0.64, 0.99, v)
-          const sideEdge = Math.pow(Math.abs(u), 2.1) * smoothstep(0.18, 0.9, v)
-          const coreGlow = 0.55 + 0.45 * p.whorlT
-          const sparkle = 0.86 + rng() * 0.30
-
-          const r = clamp((lerp(0.66, 1.0, v * 0.85) * coreGlow + rim * 0.58 + sideEdge * 0.24) * sparkle, 0, 1.0)
-          const g = clamp((lerp(0.10, 0.28, v) + rim * 0.78 + sideEdge * 0.26) * sparkle, 0, 1.0)
-          const b = clamp((lerp(0.32, 0.58, v) + rim * 0.68 + sideEdge * 0.24) * sparkle, 0, 1.0)
-          const alpha = clamp(0.76 + rim * 0.24 + rng() * 0.12, 0.58, 1.0)
-          const h = lerp(0.0085, 0.0115, rng()) * (0.92 + rim * 0.22)
-
-          // Outer face phrase
-          pushInstance(
-            {
-              x: pos.x + normal.x * 0.0022,
-              y: pos.y + normal.y * 0.0022,
-              z: pos.z + normal.z * 0.0022,
-            },
-            rightDir,
-            sideDir,
-            h,
-            r,
-            g,
-            b,
-            alpha,
-            0,
-            p.azimuth,
-            v,
-            p.whorlT,
-          )
-
-          // Subtle inner-facing phrase on heart whorls (visible when orbiting overhead into open bloom!)
-          if (p.doubleFace && (row + col) % 2 === 0) {
+          // 2) Calyx collar & 5 slender pointed sepals
+          for (let i = 0; i < 240; i++) {
+            const a = (i / 240) * Math.PI * 2 + (rng() - 0.5) * 0.08
+            const v = rng()
+            const rad = lerp(0.042, 0.10, v)
+            const pos: Vec3 = {
+              x: Math.cos(a) * rad,
+              y: lerp(0.18, 0.245, v),
+              z: Math.sin(a) * rad,
+            }
+            const right = normalize({ x: -Math.sin(a), y: 0.08, z: Math.cos(a) })
+            const up: Vec3 = { x: 0, y: 1, z: 0 }
             pushInstance(
-              {
-                x: pos.x - normal.x * 0.0072,
-                y: pos.y - normal.y * 0.0072,
-                z: pos.z - normal.z * 0.0072,
-              },
-              rightDir,
-              { x: -sideDir.x, y: -sideDir.y, z: -sideDir.z },
-              h * 0.96,
-              clamp(r * 1.05, 0, 1),
-              clamp(g * 0.85, 0, 1),
-              clamp(b * 0.95, 0, 1),
-              alpha * 0.88,
-              0,
-              p.azimuth,
-              v,
-              p.whorlT,
-            )
-          }
-        }
-      }
-    }
-
-    // 2) Calyx collar & 5 slender pointed sepals
-    for (let i = 0; i < 240; i++) {
-      const a = (i / 240) * Math.PI * 2 + (rng() - 0.5) * 0.08
-      const v = rng()
-      const rad = lerp(0.042, 0.10, v)
-      const pos: Vec3 = {
-        x: Math.cos(a) * rad,
-        y: lerp(0.18, 0.245, v),
-        z: Math.sin(a) * rad,
-      }
-      const right = normalize({ x: -Math.sin(a), y: 0.08, z: Math.cos(a) })
-      const up: Vec3 = { x: 0, y: 1, z: 0 }
-      pushInstance(
-        pos,
-        right,
-        up,
-        0.011,
-        lerp(0.58, 0.98, v),
-        1.0,
-        lerp(0.78, 0.98, v),
-        0.96,
-        1,
-        a,
-        v * 0.3,
-        0,
-      )
-    }
-
-    const sepalAngles = [Math.PI * 0.98, Math.PI * 0.68, Math.PI * 0.48, Math.PI * 0.28, 0.04]
-    for (const sAz of sepalAngles) {
-      const len = sAz > 0.2 && sAz < 2.9 ? 0.26 : 0.34
-      const dirX = Math.cos(sAz)
-      const dirZ = Math.sin(sAz) * 0.55
-      const count = 156
-      for (let i = 0; i < count; i++) {
-        const t = i / count
-        const archY = Math.sin(t * Math.PI) * 0.032 - t * t * 0.11
-        const spread = (rng() - 0.5) * lerp(0.055, 0.008, t)
-        const pos: Vec3 = {
-          x: dirX * (0.045 + t * len),
-          y: 0.21 + archY + spread * 0.45,
-          z: dirZ * (0.045 + t * len) + spread,
-        }
-        const right = normalize({ x: dirX, y: -0.25 * t, z: dirZ })
-        const up: Vec3 = { x: 0, y: 1, z: 0 }
-        const tipGlow = smoothstep(0.3, 1.0, t)
-        pushInstance(
-          pos,
-          right,
-          up,
-          lerp(0.010, 0.0075, t),
-          lerp(0.45, 0.95, tipGlow),
-          1.0,
-          lerp(0.70, 0.96, tipGlow),
-          0.94,
-          1,
-          sAz,
-          t,
-          0,
-        )
-      }
-    }
-
-    // 3) Tapered S-curved stem
-    const stemCount = 1800
-    for (let i = 0; i < stemCount; i++) {
-      const t = (i + rng() * 0.5) / stemCount
-      const c = evaluateStemPos(t)
-      const r = evaluateStemRadius(t)
-      const a = rng() * Math.PI * 2
-      const tan = evaluateStemTangent(t)
-      const radial: Vec3 = { x: Math.cos(a), y: 0, z: Math.sin(a) }
-      const around = normalize(cross(tan, radial))
-      const pos: Vec3 = {
-        x: c.x + radial.x * (r + 0.002),
-        y: c.y,
-        z: c.z + radial.z * (r + 0.002),
-      }
-      const lit = 0.5 + 0.5 * Math.sin(a + 1.0)
-      const bottomBright = smoothstep(0.66, 1.0, t) * 0.42
-      pushInstance(
-        pos,
-        tan,
-        around,
-        lerp(0.0095, 0.0068, t),
-        clamp(lerp(0.10, 0.78, lit) + bottomBright, 0, 1),
-        clamp(lerp(0.62, 1.0, lit) + bottomBright * 0.4, 0, 1),
-        clamp(lerp(0.35, 0.92, lit) + bottomBright * 0.5, 0, 1),
-        0.94,
-        2,
-        a,
-        t,
-        0,
-      )
-    }
-
-    // 4) 3 SINGLE iconic curved rose leaves (both faces subtly legible from all 360°!)
-    for (const leaf of SINGLE_LEAF_DEFS) {
-      const rows = Math.round(Math.sqrt(leaf.phraseTarget * 0.65))
-      const perRow = Math.round(leaf.phraseTarget / rows)
-      for (let rw = 0; rw < rows; rw++) {
-        const wBase = lerp(-0.96, 0.96, (rw + 0.5) / rows)
-        for (let ci = 0; ci < perRow; ci++) {
-          const u = clamp((ci + 0.5 + (rng() - 0.5) * 0.55) / perRow, 0.015, 0.992)
-          const w = clamp(wBase + (rng() - 0.5) * 0.07, -0.98, 0.98)
-
-          const pos = evaluateSingleLeaf(leaf, u, w)
-          const pNext = evaluateSingleLeaf(leaf, Math.min(1, u + 0.03), w)
-          const pUp = evaluateSingleLeaf(leaf, u, clamp(w + 0.08, -1, 1))
-
-          const right = normalize({
-            x: (pNext.x - pos.x) * leaf.side,
-            y: (pNext.y - pos.y) * leaf.side,
-            z: (pNext.z - pos.z) * leaf.side,
-          })
-          const up = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
-
-          const crest = smoothstep(0.15, 0.98, w)
-          const tip = smoothstep(0.52, 1.0, u)
-          const shimmer = 0.86 + rng() * 0.28
-          const boost = leaf.brightBoost
-
-          const cr = clamp((lerp(0.14, 0.84, crest) + tip * 0.42) * boost * shimmer, 0, 1.0)
-          const cg = clamp((lerp(0.68, 1.0, crest) + tip * 0.22) * boost * shimmer, 0, 1.0)
-          const cb = clamp((lerp(0.38, 0.92, crest) + tip * 0.34) * boost * shimmer, 0, 1.0)
-          const alpha = clamp(0.80 + crest * 0.20, 0.65, 1.0)
-          const h = lerp(0.0085, 0.0115, rng()) * (leaf.len < 0.45 ? 0.88 : 1.0)
-
-          pushInstance(
-            { x: pos.x, y: pos.y, z: pos.z + 0.004 },
-            right,
-            up,
-            h,
-            cr,
-            cg,
-            cb,
-            alpha,
-            3,
-            leaf.phase,
-            u,
-            0,
-          )
-
-          // Rear side of single leaves so orbiting behind the rose stays equally lush!
-          if ((rw + ci) % 3 === 0) {
-            pushInstance(
-              { x: pos.x, y: pos.y, z: pos.z - 0.0095 },
-              { x: -right.x, y: right.y, z: -right.z },
+              pos,
+              right,
               up,
-              h,
-              cr * 0.9,
-              cg * 0.92,
-              cb * 0.9,
-              alpha * 0.85,
-              3,
-              leaf.phase,
-              u,
+              0.011,
+              lerp(0.58, 0.98, v),
+              1.0,
+              lerp(0.78, 0.98, v),
+              0.96,
+              1,
+              a,
+              v * 0.3,
               0,
             )
           }
+
+          const sepalAngles = [Math.PI * 0.98, Math.PI * 0.68, Math.PI * 0.48, Math.PI * 0.28, 0.04]
+          for (const sAz of sepalAngles) {
+            const len = sAz > 0.2 && sAz < 2.9 ? 0.26 : 0.34
+            const dirX = Math.cos(sAz)
+            const dirZ = Math.sin(sAz) * 0.55
+            const count = 156
+            for (let i = 0; i < count; i++) {
+              const t = i / count
+              const archY = Math.sin(t * Math.PI) * 0.032 - t * t * 0.11
+              const spread = (rng() - 0.5) * lerp(0.055, 0.008, t)
+              const pos: Vec3 = {
+                x: dirX * (0.045 + t * len),
+                y: 0.21 + archY + spread * 0.45,
+                z: dirZ * (0.045 + t * len) + spread,
+              }
+              const right = normalize({ x: dirX, y: -0.25 * t, z: dirZ })
+              const up: Vec3 = { x: 0, y: 1, z: 0 }
+              const tipGlow = smoothstep(0.3, 1.0, t)
+              pushInstance(
+                pos,
+                right,
+                up,
+                lerp(0.010, 0.0075, t),
+                lerp(0.45, 0.95, tipGlow),
+                1.0,
+                lerp(0.70, 0.96, tipGlow),
+                0.94,
+                1,
+                sAz,
+                t,
+                0,
+              )
+            }
+          }
+
+          // 3) Tapered S-curved stem
+          const stemCount = 1800
+          for (let i = 0; i < stemCount; i++) {
+            const t = (i + rng() * 0.5) / stemCount
+            const c = evaluateStemPos(t)
+            const r = evaluateStemRadius(t)
+            const a = rng() * Math.PI * 2
+            const tan = evaluateStemTangent(t)
+            const radial: Vec3 = { x: Math.cos(a), y: 0, z: Math.sin(a) }
+            const around = normalize(cross(tan, radial))
+            const pos: Vec3 = {
+              x: c.x + radial.x * (r + 0.002),
+              y: c.y,
+              z: c.z + radial.z * (r + 0.002),
+            }
+            const lit = 0.5 + 0.5 * Math.sin(a + 1.0)
+            const bottomBright = smoothstep(0.66, 1.0, t) * 0.42
+            pushInstance(
+              pos,
+              tan,
+              around,
+              lerp(0.0095, 0.0068, t),
+              clamp(lerp(0.10, 0.78, lit) + bottomBright, 0, 1),
+              clamp(lerp(0.62, 1.0, lit) + bottomBright * 0.4, 0, 1),
+              clamp(lerp(0.35, 0.92, lit) + bottomBright * 0.5, 0, 1),
+              0.94,
+              2,
+              a,
+              t,
+              0,
+            )
+          }
+
+          // 4) 3 SINGLE iconic curved rose leaves (both faces subtly legible from all 360°!)
+          for (const leaf of SINGLE_LEAF_DEFS) {
+            const rows = Math.round(Math.sqrt(leaf.phraseTarget * 0.65))
+            const perRow = Math.round(leaf.phraseTarget / rows)
+            for (let rw = 0; rw < rows; rw++) {
+              const wBase = lerp(-0.96, 0.96, (rw + 0.5) / rows)
+              for (let ci = 0; ci < perRow; ci++) {
+                const u = clamp((ci + 0.5 + (rng() - 0.5) * 0.55) / perRow, 0.015, 0.992)
+                const w = clamp(wBase + (rng() - 0.5) * 0.07, -0.98, 0.98)
+
+                const pos = evaluateSingleLeaf(leaf, u, w)
+                const pNext = evaluateSingleLeaf(leaf, Math.min(1, u + 0.03), w)
+                const pUp = evaluateSingleLeaf(leaf, u, clamp(w + 0.08, -1, 1))
+
+                const right = normalize({
+                  x: (pNext.x - pos.x) * leaf.side,
+                  y: (pNext.y - pos.y) * leaf.side,
+                  z: (pNext.z - pos.z) * leaf.side,
+                })
+                const up = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
+
+                const crest = smoothstep(0.15, 0.98, w)
+                const tip = smoothstep(0.52, 1.0, u)
+                const shimmer = 0.86 + rng() * 0.28
+                const boost = leaf.brightBoost
+
+                const cr = clamp((lerp(0.14, 0.84, crest) + tip * 0.42) * boost * shimmer, 0, 1.0)
+                const cg = clamp((lerp(0.68, 1.0, crest) + tip * 0.22) * boost * shimmer, 0, 1.0)
+                const cb = clamp((lerp(0.38, 0.92, crest) + tip * 0.34) * boost * shimmer, 0, 1.0)
+                const alpha = clamp(0.80 + crest * 0.20, 0.65, 1.0)
+                const h = lerp(0.0085, 0.0115, rng()) * (leaf.len < 0.45 ? 0.88 : 1.0)
+
+                pushInstance(
+                  { x: pos.x, y: pos.y, z: pos.z + 0.004 },
+                  right,
+                  up,
+                  h,
+                  cr,
+                  cg,
+                  cb,
+                  alpha,
+                  3,
+                  leaf.phase,
+                  u,
+                  0,
+                )
+
+                // Rear side of single leaves so orbiting behind the rose stays equally lush!
+                if ((rw + ci) % 3 === 0) {
+                  pushInstance(
+                    { x: pos.x, y: pos.y, z: pos.z - 0.0095 },
+                    { x: -right.x, y: right.y, z: -right.z },
+                    up,
+                    h,
+                    cr * 0.9,
+                    cg * 0.92,
+                    cb * 0.9,
+                    alpha * 0.85,
+                    3,
+                    leaf.phase,
+                    u,
+                    0,
+                  )
+                }
+              }
+            }
+          }
+
+          const gl = this.gl
+          const vao = gl.createVertexArray()!
+          gl.bindVertexArray(vao)
+
+          const quadVerts = new Float32Array([
+            -0.5, -0.5,
+            0.5, -0.5,
+            0.5, 0.5,
+            -0.5, -0.5,
+            0.5, 0.5,
+            -0.5, 0.5,
+          ])
+          const quadVbo = gl.createBuffer()!
+          this.buffers.push(quadVbo)
+          gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo)
+          gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW)
+          gl.enableVertexAttribArray(0)
+          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+
+          const instVbo = gl.createBuffer()!
+          this.buffers.push(instVbo)
+          gl.bindBuffer(gl.ARRAY_BUFFER, instVbo)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instanceData), gl.STATIC_DRAW)
+
+          const stride = 23 * 4
+          const bindInst = (loc: number, size: number, offsetFloats: number) => {
+            gl.enableVertexAttribArray(loc)
+            gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offsetFloats * 4)
+            gl.vertexAttribDivisor(loc, 1)
+          }
+          bindInst(1, 3, 0)
+          bindInst(2, 3, 3)
+          bindInst(3, 3, 6)
+          bindInst(4, 2, 9)
+          bindInst(5, 4, 11)
+          bindInst(6, 4, 15)
+          bindInst(7, 4, 19)
+
+          return { vao, count: instanceData.length / 23 }
         }
-      }
-    }
-
-    const gl = this.gl
-    const vao = gl.createVertexArray()!
-    gl.bindVertexArray(vao)
-
-    const quadVerts = new Float32Array([
-      -0.5, -0.5,
-      0.5, -0.5,
-      0.5, 0.5,
-      -0.5, -0.5,
-      0.5, 0.5,
-      -0.5, 0.5,
-    ])
-    const quadVbo = gl.createBuffer()!
-    this.buffers.push(quadVbo)
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo)
-    gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW)
-    gl.enableVertexAttribArray(0)
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-
-    const instVbo = gl.createBuffer()!
-    this.buffers.push(instVbo)
-    gl.bindBuffer(gl.ARRAY_BUFFER, instVbo)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instanceData), gl.STATIC_DRAW)
-
-    const stride = 23 * 4
-    const bindInst = (loc: number, size: number, offsetFloats: number) => {
-      gl.enableVertexAttribArray(loc)
-      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offsetFloats * 4)
-      gl.vertexAttribDivisor(loc, 1)
-    }
-    bindInst(1, 3, 0)
-    bindInst(2, 3, 3)
-    bindInst(3, 3, 6)
-    bindInst(4, 2, 9)
-    bindInst(5, 4, 11)
-    bindInst(6, 4, 15)
-    bindInst(7, 4, 19)
-
-    return { vao, count: instanceData.length / 23 }
-  }
 
   /** True 3D orbiting glittery twirl ribbons + ambient sparkles + 4-point diamond stars */
   private buildStarsAndDust(): { vao: WebGLVertexArrayObject; count: number } {
