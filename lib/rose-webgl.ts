@@ -369,21 +369,15 @@ void main() {
   vec2 stemCenter = vec2(0.5, 0.34);
   float rStem = length((uv - stemCenter) * vec2(aspect, 1.0));
 
-  vec3 col = mix(vec3(0.014, 0.004, 0.024), vec3(0.048, 0.012, 0.068), smoothstep(0.0, 1.0, uv.y));
+  vec3 col = vec3(0.024, 0.004, 0.039); // Deep purple-black #06010a
 
-  // Gently swirling cosmic nebula haze behind the rose
-  vec2 nebPos = vec2(0.52 + sin(uTime * 0.25) * 0.06, 0.45 + cos(uTime * 0.19) * 0.04);
-  float neb = exp(-pow(length((uv - nebPos) * vec2(aspect * 0.72, 1.1)), 2.0) * 2.8);
-  col += vec3(0.075, 0.018, 0.105) * neb * (0.85 + 0.15 * sin(uTime * 0.45));
+  // Faint soft magenta radial glow behind the rose head (no grayish/green wash)
+  float pulse = 0.90 + 0.10 * sin(uTime * 0.85);
+  col += vec3(0.14, 0.014, 0.082) * exp(-rRose * rRose * 6.8) * pulse * (0.85 + 0.30 * uBloom);
 
-  // Luminous breathing aura behind the rose head (brightens slightly as rose blooms)
-  float pulse = 0.88 + 0.12 * sin(uTime * 0.85);
-  col += vec3(0.24, 0.028, 0.13) * exp(-rRose * rRose * 6.5) * pulse * (0.85 + 0.35 * uBloom);
-  col += vec3(0.025, 0.13, 0.08) * exp(-rStem * rStem * 8.5) * pulse;
-
-  // Soft cinematic vignette
-  float vig = smoothstep(1.22, 0.24, length((uv - 0.5) * vec2(aspect * 0.65, 1.0)));
-  col *= mix(0.60, 1.0, vig);
+  // Subtle deep vignette
+  float vig = smoothstep(1.25, 0.25, length((uv - 0.5) * vec2(aspect * 0.65, 1.0)));
+  col *= mix(0.65, 1.0, vig);
 
   fragColor = vec4(col, 1.0);
 }
@@ -486,6 +480,7 @@ uniform float uAspect;
 
 out vec4 vColor;
 out float vRim;
+out float vVertV;
 
 ${SHARED_TRANSFORM_GLSL}
 
@@ -507,6 +502,7 @@ void main() {
   gl_Position = vec4(ndc, zNdc, 1.0);
   vColor = aColor;
   vRim = aMeta.x;
+  vVertV = aMeta.z;
 }
 `
 
@@ -514,13 +510,17 @@ const BACKING_FRAG = `#version 300 es
 precision highp float;
 in vec4 vColor;
 in float vRim;
+in float vVertV;
 out vec4 fragColor;
 void main() {
-  // Near-black smoky translucent veil: hides stem from top view & softens rear layers with zero hard color
+  // Solid opaque velvety dark-magenta petals (#2a051b -> #520a33); dimmed dark stem/leaves
   if (vRim < 0.5) {
-    fragColor = vec4(0.018, 0.003, 0.012, 0.84);
+    vec3 deep = vec3(0.165, 0.020, 0.106);   // #2a051b
+    vec3 mid = vec3(0.322, 0.039, 0.200);    // #520a33
+    vec3 col = mix(deep, mid, smoothstep(0.08, 0.92, vVertV));
+    fragColor = vec4(col, 1.0);
   } else {
-    fragColor = vec4(0.006, 0.014, 0.009, 0.78);
+    fragColor = vec4(0.012, 0.038, 0.022, 1.0);
   }
 }
 `
@@ -596,9 +596,10 @@ out vec4 fragColor;
 
 void main() {
   float texA = texture(uAtlas, vUv).a;
-  float lo = mix(0.14, 0.30, smoothstep(1.2, 4.0, uZoom));
-  float hi = mix(0.60, 0.56, smoothstep(1.2, 4.0, uZoom));
-  float alpha = smoothstep(lo, hi, texA) * vColor.a * mix(0.68, 1.0, vDepthFade);
+  // Slightly thickened, crisp glyphs across all zoom levels
+  float lo = mix(0.09, 0.24, smoothstep(1.2, 4.0, uZoom));
+  float hi = mix(0.50, 0.48, smoothstep(1.2, 4.0, uZoom));
+  float alpha = smoothstep(lo, hi, texA) * vColor.a * mix(0.76, 1.0, vDepthFade);
   if (alpha < 0.04) discard;
 
   fragColor = vec4(vColor.rgb * vBoost * vDepthFade, alpha);
@@ -730,8 +731,8 @@ out vec4 fragColor;
 void main() {
   vec3 col = texture(uScene, vUv).rgb;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  // Extract luminous petal rims, bright leaves, collar, stars & glittery twirl
-  float mask = smoothstep(0.18, 0.85, lum);
+  // Selective bloom: only crisp pink-white curled petal rims & 4-point diamond stars sparkle
+  float mask = smoothstep(0.42, 0.92, lum);
   fragColor = vec4(col * mask, 1.0);
 }
 `
@@ -1249,11 +1250,11 @@ export class RoseWebGLEngine {
     const arcUs = new Float32Array(arcSamples + 1)
 
     for (const p of petals) {
-      const rowCount = p.whorl <= 1 ? 30 : p.whorl <= 3 ? 38 : 42
+      const rowCount = p.whorl <= 1 ? 34 : p.whorl <= 3 ? 44 : 48
       for (let row = 0; row < rowCount; row++) {
         const isRim = row === rowCount - 1
         const isMajor = !isRim && row % 2 === 0
-        const v = isRim ? 0.982 : lerp(0.14, 0.955, row / (rowCount - 1))
+        const v = isRim ? 0.984 : lerp(0.12, 0.96, row / (rowCount - 1))
 
         // Sample horizontal arc length across this petal's width at height v
         let totalArc = 0
@@ -1271,17 +1272,17 @@ export class RoseWebGLEngine {
         }
         if (totalArc < 0.025) continue
 
-        const sizeScale = 0.84 + p.whorlT * 0.24
+        const sizeScale = 0.88 + p.whorlT * 0.24
         const hBase = isRim
-          ? 0.0068 * sizeScale
+          ? 0.0076 * sizeScale
           : isMajor
-            ? 0.0112 * sizeScale
-            : 0.0056 * sizeScale
+            ? 0.0124 * sizeScale
+            : 0.0064 * sizeScale
 
-        // Shade from deep plum-crimson in lower cup to luminous blush-white on ruffled upper lip
-        const rimGlow = smoothstep(0.68, 0.985, v)
-        const rowBright = isRim ? 1.24 : isMajor ? 1.05 : 0.78
-        const coreBoost = 0.56 + 0.44 * p.whorlT
+        // Saturated magenta/rose-pink body -> crisp bright pink-white glow tightly along curled outer rim
+        const rimGlow = smoothstep(0.78, 0.985, v)
+        const rowBright = isRim ? 1.32 : isMajor ? 1.08 : 0.84
+        const coreBoost = 0.62 + 0.38 * p.whorlT
 
         let s = hBase * 0.45
         while (s < totalArc - hBase * 0.4) {
@@ -1315,12 +1316,12 @@ export class RoseWebGLEngine {
             normal = { x: -normal.x, y: -normal.y, z: -normal.z }
           }
 
-          const sideFade = 1.0 - Math.pow(Math.abs(uMid), 3.0) * 0.16
-          // Pure text-driven color: deep plum folds -> luminous rose-pink body -> glowing blush-white ruffled rim
-          const r = clamp((lerp(0.46, 1.0, v * 0.92) * coreBoost + rimGlow * 0.54) * rowBright, 0, 1.0)
-          const g = clamp((lerp(0.05, 0.28, Math.pow(v, 1.2)) + rimGlow * 0.76 + (isMajor ? 0.10 : 0.0)) * rowBright, 0, 1.0)
-          const b = clamp((lerp(0.22, 0.58, v) + rimGlow * 0.68 + (isMajor ? 0.08 : 0.0)) * rowBright, 0, 1.0)
-          const alpha = clamp((isRim ? 0.98 : isMajor ? 0.92 : 0.76) * lerp(0.62, 1.0, v) * sideFade, 0.45, 1.0)
+          const sideFade = 1.0 - Math.pow(Math.abs(uMid), 3.0) * 0.14
+          // Saturated magenta/rose-pink text on petal body -> bright pink-white along curled outer rim
+          const r = clamp((lerp(0.55, 1.0, v * 0.94) * coreBoost + rimGlow * 0.55) * rowBright, 0, 1.0)
+          const g = clamp((lerp(0.06, 0.22, Math.pow(v, 1.35)) + rimGlow * 0.80 + (isMajor ? 0.08 : 0.0)) * rowBright, 0, 1.0)
+          const b = clamp((lerp(0.28, 0.58, v) + rimGlow * 0.72 + (isMajor ? 0.08 : 0.0)) * rowBright, 0, 1.0)
+          const alpha = clamp((isRim ? 1.0 : isMajor ? 0.95 : 0.82) * lerp(0.72, 1.0, v) * sideFade, 0.55, 1.0)
 
           // Single clean double-sided phrase per petal (visible from outside, inside, and top-down!)
           pushInstance(
@@ -1338,7 +1339,7 @@ export class RoseWebGLEngine {
             p.whorlT,
           )
 
-          s += phraseW + h * 0.26
+          s += phraseW + h * 0.16
         }
       }
     }
@@ -1360,10 +1361,10 @@ export class RoseWebGLEngine {
         right,
         up,
         0.011,
-        lerp(0.58, 0.98, v),
-        1.0,
-        lerp(0.78, 0.98, v),
-        0.96,
+        lerp(0.22, 0.36, v),
+        0.42,
+        lerp(0.28, 0.40, v),
+        0.55,
         1,
         a,
         v * 0.3,
@@ -1394,10 +1395,10 @@ export class RoseWebGLEngine {
           right,
           up,
           lerp(0.010, 0.0075, t),
-          lerp(0.45, 0.95, tipGlow),
-          1.0,
-          lerp(0.70, 0.96, tipGlow),
-          0.94,
+          lerp(0.16, 0.34, tipGlow),
+          0.40,
+          lerp(0.26, 0.38, tipGlow),
+          0.52,
           1,
           sAz,
           t,
@@ -1428,10 +1429,10 @@ export class RoseWebGLEngine {
         tan,
         around,
         lerp(0.0095, 0.0068, t),
-        clamp(lerp(0.10, 0.78, lit) + bottomBright, 0, 1),
-        clamp(lerp(0.62, 1.0, lit) + bottomBright * 0.4, 0, 1),
-        clamp(lerp(0.35, 0.92, lit) + bottomBright * 0.5, 0, 1),
-        0.94,
+        clamp(lerp(0.04, 0.26, lit) + bottomBright * 0.3, 0, 0.45),
+        clamp(lerp(0.24, 0.42, lit) + bottomBright * 0.2, 0, 0.55),
+        clamp(lerp(0.14, 0.36, lit) + bottomBright * 0.25, 0, 0.48),
+        0.52,
         2,
         a,
         t,
@@ -1465,10 +1466,10 @@ export class RoseWebGLEngine {
           const shimmer = 0.86 + rng() * 0.28
           const boost = leaf.brightBoost
 
-          const cr = clamp((lerp(0.14, 0.84, crest) + tip * 0.42) * boost * shimmer, 0, 1.0)
-          const cg = clamp((lerp(0.68, 1.0, crest) + tip * 0.22) * boost * shimmer, 0, 1.0)
-          const cb = clamp((lerp(0.38, 0.92, crest) + tip * 0.34) * boost * shimmer, 0, 1.0)
-          const alpha = clamp(0.80 + crest * 0.20, 0.65, 1.0)
+          const cr = clamp((lerp(0.08, 0.34, crest) + tip * 0.16) * boost * shimmer, 0, 0.50)
+          const cg = clamp((lerp(0.30, 0.52, crest) + tip * 0.12) * boost * shimmer, 0, 0.62)
+          const cb = clamp((lerp(0.18, 0.40, crest) + tip * 0.14) * boost * shimmer, 0, 0.52)
+          const alpha = clamp(0.45 + crest * 0.18, 0.38, 0.65)
           const h = lerp(0.0085, 0.0115, rng()) * (leaf.len < 0.45 ? 0.88 : 1.0)
 
           pushInstance(
@@ -1669,8 +1670,22 @@ export class RoseWebGLEngine {
     gl.uniform1f(this.uBgBloom, state.bloom)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    // 1b) Pure transparent double-sided glowing phrases (no black veil; visible from all 360° & top-down!)
-    gl.disable(gl.DEPTH_TEST)
+    // 1b) Solid opaque velvety petals & dimmed stem (depthWrite + depthTest cleanly blocks rear layers)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthMask(true)
+    gl.blendFunc(gl.ONE, gl.ZERO)
+    gl.useProgram(this.backingProg)
+    gl.bindVertexArray(this.backingVao)
+    gl.uniform1f(this.uBackBloom, state.bloom)
+    gl.uniform1f(this.uBackTime, state.time)
+    gl.uniform1f(this.uBackZoom, state.zoom)
+    gl.uniform2f(this.uBackPan, state.panX, state.panY)
+    gl.uniform1f(this.uBackYaw, state.yawOffset)
+    gl.uniform1f(this.uBackPitch, state.pitchOffset)
+    gl.uniform1f(this.uBackAspect, aspect)
+    gl.drawArrays(gl.TRIANGLES, 0, this.backingVertexCount)
+
+    // 1c) Dense glowing phrases with normal alpha blending (saturated magenta/pink, crisp rims)
     gl.depthMask(false)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(this.phraseProg)
