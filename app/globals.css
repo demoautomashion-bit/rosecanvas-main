@@ -35,10 +35,13 @@ body {
   position: relative;
   width: 100vw;
   height: 100svh;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 100svh;
   overflow: hidden;
   background: #000000;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .rose-canvas {
@@ -53,11 +56,12 @@ body {
   bottom: max(68px, calc(env(safe-area-inset-bottom) + 54px));
   left: 50%;
   margin: 0;
+  max-width: calc(100vw - 24px);
+  text-align: center;
   color: rgb(255 255 255 / 42%);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.08em;
-  white-space: nowrap;
   transform: translateX(-50%);
   transition: opacity 900ms ease;
   pointer-events: none;
@@ -68,9 +72,10 @@ body {
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 20px);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 6px 10px;
   border-radius: 9999px;
   background: rgb(18 8 26 / 64%);

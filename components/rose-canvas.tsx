@@ -216,7 +216,27 @@ export function RoseCanvas() {
       activeTouchDist = null
     }
 
+    let contextLost = false
+    const onContextLost = (event: Event) => {
+      event.preventDefault()
+      contextLost = true
+      cancelAnimationFrame(rafId)
+    }
+    const onContextRestored = () => {
+      contextLost = false
+      try {
+        engine.dispose()
+        engine = new RoseWebGLEngine(canvas, computedFont)
+        resize()
+        lastTime = 0
+        rafId = requestAnimationFrame(renderLoop)
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to restore WebGL2.')
+      }
+    }
+
     const renderLoop = (now: number) => {
+      if (contextLost) return
       rafId = requestAnimationFrame(renderLoop)
       const dt = lastTime === 0 ? 1 / 60 : Math.min((now - lastTime) / 1000, 0.05)
       lastTime = now
@@ -262,6 +282,8 @@ export function RoseCanvas() {
 
     resize()
     window.addEventListener('resize', resize)
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    canvas.addEventListener('webglcontextrestored', onContextRestored)
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointerup', onPointerUp)
@@ -277,6 +299,8 @@ export function RoseCanvas() {
     return () => {
       cancelAnimationFrame(rafId)
       window.removeEventListener('resize', resize)
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      canvas.removeEventListener('webglcontextrestored', onContextRestored)
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointerup', onPointerUp)

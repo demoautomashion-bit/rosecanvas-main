@@ -492,21 +492,21 @@ ${SHARED_TRANSFORM_GLSL}
 void main() {
   float flare = 0.0;
   vec3 world = applyRoseMotion(aPos, aMeta, uBloom, uTime, flare);
-  // Subtle recessed velvet shell behind phrase text
-  world -= aNormal * 0.0035;
 
   vec3 v = rotateView(world - vec3(0.0, -0.06, 0.0), uYaw, uPitch);
   float zDist = 4.5 - v.z;
   float persp = 4.5 / max(0.85, zDist);
 
+  float fitScale = 0.78 * min(1.0, uAspect * 1.15);
   vec2 ndc;
-  ndc.y = (v.y * persp * 0.78 + uPan.y) * uZoom;
-  ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x) * uZoom;
+  ndc.y = (v.y * persp * fitScale + uPan.y) * uZoom;
+  ndc.x = (v.x * persp * fitScale / uAspect + uPan.x) * uZoom;
 
-  float zNdc = clamp((-v.z) * 0.32 + 0.5, 0.01, 0.99);
+  // Sit cleanly behind phrase quads in view-space Z from every angle (never clips own petal's phrases)
+  float zNdc = clamp((-v.z + 0.010) * 0.32 + 0.5, 0.015, 0.995);
   gl_Position = vec4(ndc, zNdc, 1.0);
   vColor = aColor;
-  vRim = smoothstep(0.65, 1.0, aMeta.z) * (aMeta.x < 0.5 ? 1.0 : 0.45);
+  vRim = aMeta.x;
 }
 `
 
@@ -516,9 +516,12 @@ in vec4 vColor;
 in float vRim;
 out vec4 fragColor;
 void main() {
-  // Subtle velvet edge luminescence along outer petal rims
-  vec3 col = vColor.rgb + vec3(0.18, 0.03, 0.10) * vRim;
-  fragColor = vec4(col, vColor.a);
+  // Near-black smoky translucent veil: hides stem from top view & softens rear layers with zero hard color
+  if (vRim < 0.5) {
+    fragColor = vec4(0.018, 0.003, 0.012, 0.84);
+  } else {
+    fragColor = vec4(0.006, 0.014, 0.009, 0.78);
+  }
 }
 `
 
@@ -561,11 +564,12 @@ void main() {
   float zDist = 4.5 - v.z;
   float persp = 4.5 / max(0.85, zDist);
 
+  float fitScale = 0.78 * min(1.0, uAspect * 1.15);
   vec2 ndc;
-  ndc.y = (v.y * persp * 0.78 + uPan.y) * uZoom;
-  ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x) * uZoom;
+  ndc.y = (v.y * persp * fitScale + uPan.y) * uZoom;
+  ndc.x = (v.x * persp * fitScale / uAspect + uPan.x) * uZoom;
 
-  float zNdc = clamp((-v.z - 0.006) * 0.32 + 0.5, 0.005, 0.985);
+  float zNdc = clamp((-v.z - 0.008) * 0.32 + 0.5, 0.005, 0.985);
   gl_Position = vec4(ndc, zNdc, 1.0);
 
   vec2 qt = aCorner + 0.5;
@@ -667,11 +671,12 @@ void main() {
   float zDist = 4.5 - v.z;
   float persp = 4.5 / max(0.85, zDist);
 
+  float fitScale = 0.78 * min(1.0, uAspect * 1.15);
   vec2 ndc;
   float zScale = (kind > 0.5 && kind < 1.5) ? mix(1.0, uZoom, 0.45) : uZoom;
   float pScale = (kind > 0.5 && kind < 1.5) ? 0.45 : 1.0;
-  ndc.y = (v.y * persp * 0.78 + uPan.y * pScale) * zScale;
-  ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x * pScale) * zScale;
+  ndc.y = (v.y * persp * fitScale + uPan.y * pScale) * zScale;
+  ndc.x = (v.x * persp * fitScale / uAspect + uPan.x * pScale) * zScale;
 
   float zNdc = (kind > 0.5 && kind < 1.5)
     ? 0.97
@@ -1628,9 +1633,10 @@ export class RoseWebGLEngine {
     destroyRenderTarget(gl, this.bloomRT1)
 
     this.sceneRT = createRenderTarget(gl, pw, ph, true)
-    // Quarter-res bloom FBOs give a lush silky glow radius at almost zero GPU cost
-    const bw = Math.max(1, Math.round(pw * 0.32))
-    const bh = Math.max(1, Math.round(ph * 0.32))
+    // Adaptive bloom FBO resolution for silky 60fps across both desktop & high-DPI mobile screens
+    const bloomRatio = pw * ph > 1_400_000 ? 0.25 : 0.32
+    const bw = Math.max(1, Math.round(pw * bloomRatio))
+    const bh = Math.max(1, Math.round(ph * bloomRatio))
     this.bloomRT0 = createRenderTarget(gl, bw, bh, false)
     this.bloomRT1 = createRenderTarget(gl, bw, bh, false)
   }
@@ -1663,8 +1669,22 @@ export class RoseWebGLEngine {
     gl.uniform1f(this.uBgBloom, state.bloom)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    // 1b) Pure transparent double-sided glowing phrases (no backing blocker; visible from all 360° & top-down!)
-    gl.disable(gl.DEPTH_TEST)
+    // 1b) Dark smoky translucent veil (hides stem from top view & dims rear layers with zero hard color)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthMask(true)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    gl.useProgram(this.backingProg)
+    gl.bindVertexArray(this.backingVao)
+    gl.uniform1f(this.uBackBloom, state.bloom)
+    gl.uniform1f(this.uBackTime, state.time)
+    gl.uniform1f(this.uBackZoom, state.zoom)
+    gl.uniform2f(this.uBackPan, state.panX, state.panY)
+    gl.uniform1f(this.uBackYaw, state.yawOffset)
+    gl.uniform1f(this.uBackPitch, state.pitchOffset)
+    gl.uniform1f(this.uBackAspect, aspect)
+    gl.drawArrays(gl.TRIANGLES, 0, this.backingVertexCount)
+
+    // 1c) Pure double-sided glowing phrases (depth-tested against smoky veil)
     gl.depthMask(false)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(this.phraseProg)
