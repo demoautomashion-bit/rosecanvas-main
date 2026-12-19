@@ -1,229 +1,222 @@
-export interface RawRosePhrase {
+export interface RosePhraseAtlasEntry {
   text: string
-  preserveShaping: boolean
-  graphemes: string[]
+  u0: number
+  v0: number
+  u1: number
+  v1: number
+  aspect: number
 }
 
-export interface MeasuredRosePhrase extends RawRosePhrase {
-  /** Measured width in px at MEASURE_FONT_SIZE */
-  baseWidth: number
-  /** Per-grapheme advance widths in px at MEASURE_FONT_SIZE (empty when preserveShaping is true) */
-  graphemeWidths: number[]
-  /** Approximate visual width bucket for curve fitting */
-  bucket: 'short' | 'medium' | 'long'
+export interface RosePhraseAtlas {
+  canvas: HTMLCanvasElement
+  entries: RosePhraseAtlasEntry[]
 }
 
-export const MEASURE_FONT_SIZE = 24
-
+/**
+ * 117 authentic, deduplicated "I love you" phrases across world languages.
+ * Rendered once into a crisp high-resolution GPU texture atlas at startup.
+ */
 const RAW_PHRASES: readonly string[] = [
-  'I LOVE YOU',
-  'Te amo',
-  'Je t’aime',
-  '愛してる',
-  '사랑해',
-  '我爱你',
-  'میں تم سے پیار کرتا ہوں',
-  'أحبك',
-  'मैं तुमसे प्यार करता हूँ',
-  'Я люблю тебя',
-  'Σ’ αγαπώ',
-  'Seni seviyorum',
-  'دوستت دارم',
-  'Ti amo',
-  'Ich liebe dich',
-  'Eu te amo',
-  'Nakupenda',
-  'Mahal kita',
-  'ฉันรักคุณ',
-  'Anh yêu em',
-  'אני אוהב אותך',
-  'আমি তোমাকে ভালোবাসি',
-  'Kocham cię',
-  'Ik hou van jou',
-  'Jag älskar dig',
-  'Jeg elsker dig',
-  'Jeg elsker deg',
-  'Rakastan sinua',
-  'Volim te',
-  'Ljubim te',
-  'Te iubesc',
-  'Обичам те',
-  'Miluji tě',
-  'Ľúbim ťa',
-  '愛してるよ',
-  '사랑합니다',
-  '我愛你',
-  '我喜欢你',
-  'म तिमीलाई माया गर्छु',
-  'நான் உன்னை காதலிக்கிறேன்',
-  'నేను నిన్ను ప్రేమిస్తున్నాను',
-  'ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ',
-  'ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു',
-  'আমি তোমায় ভালোবাসি',
-  'હું તને પ્રેમ કરું છું',
-  'હું તમને પ્રેમ કરું છું',
-  'माझं तुझ्यावर प्रेम आहे',
-  'میں تم سے محبت کرتا ہوں',
-  'אני אוהבת אותך',
-  'بحبك',
-  'أحبّك',
-  'Ez te hez dikim',
-  'زه تا سره مینه لرم',
-  'Ман туро дӯст медорам',
-  'Мен сені сүйемін',
-  'Мен сени сүйөм',
-  'Ես քեզ սիրում եմ',
-  'მე შენ მიყვარხარ',
-  'მიყვარხარ',
-  'T’estimo',
-  'Quérote',
-  'Maite zaitut',
-  'Szeretlek',
-  'Ik hou van je',
-  'Ek het jou lief',
-  'Ngiyakuthanda',
-  'Ke a go rata',
-  'Ndagukunda',
-  'A hụrụ m gị n’anya',
-  'Mo nífẹ̀ẹ́ rẹ',
-  'Nalingi yo',
-  'Ina son ka',
-  'Waan ku jeclahay',
-  'Kuv hlub koj',
-  'ຂ້ອຍຮັກເຈົ້າ',
-  'ខ្ញុំស្រឡាញ់អ្នក',
-  'မင်းကိုချစ်တယ်',
-  'Saya cinta kamu',
-  'Aku cinta kamu',
-  'Gihigugma tika',
-  'Aroha ahau ki a koe',
-  'Ke aloha nei au iā ʻoe',
-  'Ou te alofa ia te oe',
-  'Aloha wau iā ʻoe',
-  'Ani ohev otach',
-  'Mi amas vin',
-  'Ik hou van dy',
-  'Ti tengu fòrça',
-  'Te dua',
-  'Te quiero',
-  'Te amo mucho',
-  'Love you',
-  'أنا أحبك',
+  'I love you', // 1 English
+  'Te amo', // 2 Spanish
+  'Je t’aime', // 3 French
+  'Ti amo', // 4 Italian
+  'Ich liebe dich', // 5 German
+  'Eu te amo', // 6 Portuguese
+  'Ik hou van jou', // 7 Dutch
+  'Jag älskar dig', // 8 Swedish
+  'Jeg elsker dig', // 9 Danish
+  'Jeg elsker deg', // 10 Norwegian
+  'Rakastan sinua', // 11 Finnish
+  'Ég elska þig', // 12 Icelandic
+  'Kocham cię', // 13 Polish
+  'Miluji tě', // 14 Czech
+  'Ľúbim ťa', // 15 Slovak
+  'Szeretlek', // 16 Hungarian
+  'Te iubesc', // 17 Romanian
+  'Volim te', // 18 Croatian / Serbian / Bosnian
+  'Ljubim te', // 19 Slovenian
+  'Обичам те', // 20 Bulgarian
+  'Я люблю тебя', // 21 Russian
+  'Я тебе кохаю', // 22 Ukrainian
+  'Я цябе кахаю', // 23 Belarusian
+  'Σ’ αγαπώ', // 24 Greek
+  'Seni seviyorum', // 25 Turkish
+  'Te dua', // 26 Albanian
+  'Aš tave myliu', // 27 Lithuanian
+  'Es tevi mīlu', // 28 Latvian
+  'Ma armastan sind', // 29 Estonian
+  'Inħobbok', // 30 Maltese
+  'T’estimo', // 31 Catalan
+  'Quérote', // 32 Galician
+  'Maite zaitut', // 33 Basque
+  'Is breá liom tú', // 34 Irish
+  'Rwy’n dy garu di', // 35 Welsh
+  'Tha gaol agam ort', // 36 Scottish Gaelic
+  'Mi amas vin', // 37 Esperanto
+  'Ik hou van dy', // 38 West Frisian
+  'Ech hunn dech gär', // 39 Luxembourgish
+  'Те сакам', // 40 Macedonian
+  'אני אוהב אותך', // 41 Hebrew
+  'أحبك', // 42 Arabic
+  'بحبك', // 43 Egyptian Arabic
+  'دوستت دارم', // 44 Persian
+  'میں تم سے پیار کرتا ہوں', // 45 Urdu
+  'زه تا سره مینه لرم', // 46 Pashto
+  'Ez te hez dikim', // 47 Kurdish
+  'Mən səni sevirəm', // 48 Azerbaijani
+  'Ես քեզ սիրում եմ', // 49 Armenian
+  'მე შენ მიყვარხარ', // 50 Georgian
+  'Мен сені сүйемін', // 51 Kazakh
+  'Мен сени сүйөм', // 52 Kyrgyz
+  'Men seni sevaman', // 53 Uzbek
+  'Ман туро дӯст медорам', // 54 Tajik
+  'Men seni söýýärin', // 55 Turkmen
+  'Би чамд хайртай', // 56 Mongolian
+  'मैं तुमसे प्यार करता हूँ', // 57 Hindi
+  'मैं तुमसे प्यार करती हूँ', // 58 Hindi (fem)
+  'আমি তোমাকে ভালোবাসি', // 59 Bengali
+  'ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ', // 60 Punjabi
+  'હું તને પ્રેમ કરું છું', // 61 Gujarati
+  'माझं तुझ्यावर प्रेम आहे', // 62 Marathi
+  'म तिमीलाई माया गर्छु', // 63 Nepali
+  'நான் உன்னை காதலிக்கிறேன்', // 64 Tamil
+  'నేను నిన్ను ప్రేమిస్తున్నాను', // 65 Telugu
+  'ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ', // 66 Kannada
+  'ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു', // 67 Malayalam
+  'මම ඔයාට ආදරෙයි', // 68 Sinhala
+  'ମୁଁ ତୁମକୁ ଭଲପାଏ', // 69 Odia
+  'মই তোমাক ভালপাওঁ', // 70 Assamese
+  'ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད།', // 71 Tibetan
+  '我爱你', // 72 Simplified Chinese
+  '我愛你', // 73 Traditional Chinese
+  '我愛妳', // 74 Cantonese / Trad (fem)
+  '愛してる', // 75 Japanese
+  '사랑해', // 76 Korean
+  '사랑합니다', // 77 Korean (formal)
+  'Anh yêu em', // 78 Vietnamese
+  'Em yêu anh', // 79 Vietnamese (fem)
+  'ฉันรักคุณ', // 80 Thai
+  'ຂ້ອຍຮັກເຈົ້າ', // 81 Lao
+  'ខ្ញុំស្រឡាញ់អ្នក', // 82 Khmer
+  'မင်းကိုချစ်တယ်', // 83 Burmese
+  'Saya cinta kamu', // 84 Indonesian
+  'Aku cinta kamu', // 85 Indonesian (casual)
+  'Saya cintakan awak', // 86 Malay
+  'Mahal kita', // 87 Tagalog / Filipino
+  'Gihigugma tika', // 88 Cebuano
+  'Ay-ayaten ka', // 89 Ilocano
+  'Palangga ta ikaw', // 90 Hiligaynon
+  'Kuv hlub koj', // 91 Hmong
+  'Aroha ahau ki a koe', // 92 Maori
+  'Aloha wau iā ʻoe', // 93 Hawaiian
+  'Ou te alofa ia te oe', // 94 Samoan
+  'ʻOku ou ʻofa kiate koe', // 95 Tongan
+  'Au domoni iko', // 96 Fijian
+  'Nakupenda', // 97 Swahili
+  'Ek het jou lief', // 98 Afrikaans
+  'Ngiyakuthanda', // 99 Zulu
+  'Ndiyakuthanda', // 100 Xhosa
+  'Ke a go rata', // 101 Tswana
+  'Ke a u rata', // 102 Sesotho
+  'Ndagukunda', // 103 Kinyarwanda
+  'Ndakunda', // 104 Kirundi
+  'Ndinokuda', // 105 Shona
+  'Nalingi yo', // 106 Lingala
+  'Mo nífẹ̀ẹ́ rẹ', // 107 Yoruba
+  'A hụrụ m gị n’anya', // 108 Igbo
+  'Ina son ka', // 109 Hausa
+  'Waan ku jeclahay', // 110 Somali
+  'አፈቅርሃለሁ', // 111 Amharic
+  'የፍቅረኪ እየ', // 112 Tigrinya
+  'Tiako ianao', // 113 Malagasy
+  'Me dɔ wo', // 114 Twi
+  'Ndimakukonda', // 115 Chichewa
+  'Te quiero', // 116 Spanish (warm)
+  'Amo-te', // 117 European Portuguese
 ]
 
-// Connected, RTL, and Indic/SE-Asian scripts whose ligatures/shaping break if split per glyph
-const SHAPED_SCRIPT_RE =
-  /[\u0590-\u08FF\u0900-\u0DFF\u0E00-\u109F\u1780-\u17FF\uFB1D-\uFEFC]/
-
-const COMBINING_RE = /[\u0300-\u036F\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]/
-
-const segmenter =
-  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    : null
-
-function splitGraphemes(text: string): string[] {
-  if (segmenter) {
-    return Array.from(segmenter.segment(text), (part) => part.segment)
-  }
-  return Array.from(text)
-}
-
-function buildUniquePhrases(): RawRosePhrase[] {
+function buildUniqueList(): string[] {
   const seen = new Set<string>()
-  const result: RawRosePhrase[] = []
-
+  const out: string[] = []
   for (const raw of RAW_PHRASES) {
-    const text = raw.trim()
-    if (!text || seen.has(text)) continue
-    seen.add(text)
-
-    // Preserve shaping for RTL/Indic/SE-Asian scripts or strings containing combining marks if Intl.Segmenter is absent
-    const preserveShaping =
-      SHAPED_SCRIPT_RE.test(text) || (!segmenter && COMBINING_RE.test(text))
-
-    result.push({
-      text,
-      preserveShaping,
-      graphemes: preserveShaping ? [] : splitGraphemes(text),
-    })
+    const clean = raw.trim()
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    out.push(clean)
   }
-
-  return result
+  return out
 }
 
-export const ROSE_PHRASES: readonly RawRosePhrase[] = buildUniquePhrases()
+export const ROSE_PHRASES: readonly string[] = buildUniqueList()
 
-export interface PhraseCatalog {
-  all: MeasuredRosePhrase[]
-  short: MeasuredRosePhrase[]
-  medium: MeasuredRosePhrase[]
-  long: MeasuredRosePhrase[]
-  /** Curve-safe phrases (can wrap smoothly char-by-char along tight arcs) */
-  wrappableShort: MeasuredRosePhrase[]
-  wrappableMedium: MeasuredRosePhrase[]
-  wrappableAll: MeasuredRosePhrase[]
-}
-
-export function measurePhraseCatalog(
-  context: CanvasRenderingContext2D,
-  fontFamily: string,
-): PhraseCatalog {
-  context.save()
-  context.font = `600 ${MEASURE_FONT_SIZE}px ${fontFamily}`
-
-  const all: MeasuredRosePhrase[] = []
-  const short: MeasuredRosePhrase[] = []
-  const medium: MeasuredRosePhrase[] = []
-  const long: MeasuredRosePhrase[] = []
-  const wrappableShort: MeasuredRosePhrase[] = []
-  const wrappableMedium: MeasuredRosePhrase[] = []
-  const wrappableAll: MeasuredRosePhrase[] = []
-
-  for (const item of ROSE_PHRASES) {
-    const baseWidth = Math.max(context.measureText(item.text).width, MEASURE_FONT_SIZE * 0.8)
-    const graphemeWidths: number[] = []
-    if (!item.preserveShaping) {
-      for (const ch of item.graphemes) {
-        graphemeWidths.push(Math.max(context.measureText(ch).width, MEASURE_FONT_SIZE * 0.22))
-      }
-    }
-
-    const bucket: 'short' | 'medium' | 'long' =
-      baseWidth <= MEASURE_FONT_SIZE * 4.4
-        ? 'short'
-        : baseWidth <= MEASURE_FONT_SIZE * 7.8
-          ? 'medium'
-          : 'long'
-
-    const measured: MeasuredRosePhrase = {
-      ...item,
-      baseWidth,
-      graphemeWidths,
-      bucket,
-    }
-
-    all.push(measured)
-    if (bucket === 'short') short.push(measured)
-    else if (bucket === 'medium') medium.push(measured)
-    else long.push(measured)
-
-    if (!item.preserveShaping) {
-      wrappableAll.push(measured)
-      if (bucket === 'short') wrappableShort.push(measured)
-      else if (bucket === 'medium') wrappableMedium.push(measured)
-    }
+/**
+ * Packs all unique multilingual phrases cleanly into a high-resolution RGBA Canvas
+ * texture atlas so WebGL2 can render ~22,000 crisp GPU-instanced phrase quads at 60+ fps.
+ */
+export function buildPhraseAtlas(fontFamily: string): RosePhraseAtlas {
+  const width = 2048
+  const height = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: false })
+  if (!ctx) {
+    return { canvas, entries: [] }
   }
 
-  context.restore()
+  ctx.clearRect(0, 0, width, height)
 
-  return {
-    all,
-    short: short.length ? short : all,
-    medium: medium.length ? medium : all,
-    long: long.length ? long : all,
-    wrappableShort: wrappableShort.length ? wrappableShort : all,
-    wrappableMedium: wrappableMedium.length ? wrappableMedium : all,
-    wrappableAll: wrappableAll.length ? wrappableAll : all,
+  const fontSize = 42
+  const padX = 12
+  const padY = 8
+  const cellHeight = 66
+  const maxDrawW = 540
+
+  ctx.font = `700 ${fontSize}px ${fontFamily}, "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans CJK SC", "Segoe UI", system-ui, sans-serif`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#ffffff'
+
+  const entries: RosePhraseAtlasEntry[] = []
+  let cursorX = padX
+  let cursorY = padY
+
+  for (const text of ROSE_PHRASES) {
+    const metrics = ctx.measureText(text)
+    const measuredW = Math.ceil(Math.max(metrics.width, fontSize * 1.1))
+    // Cap exceptionally wide strings horizontally so all 117 phrases fit cleanly inside the 2048x2048 atlas
+    const drawW = Math.min(measuredW, maxDrawW)
+    const slotW = drawW + padX * 2
+
+    if (cursorX + slotW > width - padX) {
+      cursorX = padX
+      cursorY += cellHeight + padY
+    }
+    if (cursorY + cellHeight > height) {
+      break
+    }
+
+    const cy = cursorY + cellHeight * 0.52
+    if (measuredW > drawW) {
+      ctx.save()
+      ctx.translate(cursorX + padX, cy)
+      ctx.scale(drawW / measuredW, 1)
+      ctx.fillText(text, 0, 0)
+      ctx.restore()
+    } else {
+      ctx.fillText(text, cursorX + padX, cy)
+    }
+
+    const u0 = (cursorX + padX * 0.5) / width
+    const u1 = (cursorX + padX * 1.5 + drawW) / width
+    const v0 = cursorY / height
+    const v1 = (cursorY + cellHeight) / height
+    const aspect = (drawW + padX) / cellHeight
+
+    entries.push({ text, u0, v0, u1, v1, aspect })
+    cursorX += slotW
   }
+
+  return { canvas, entries }
 }
