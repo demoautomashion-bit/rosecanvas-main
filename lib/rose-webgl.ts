@@ -24,11 +24,12 @@ interface PetalDef {
   maxWidth: number
   cupDepth: number
   closedFlare: number
-  openFlare: number
+  openAngle: number
   lipCurl: number
   waveSeed: number
   phraseTarget: number
   whorlT: number
+  doubleFace: boolean
 }
 
 interface SingleLeafDef {
@@ -58,7 +59,6 @@ const smoothstep = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** Deterministic fast PRNG so the 22,000 phrases distribute organically with zero flicker */
 function createRng(seed = 20261219) {
   let s = seed >>> 0
   return () => {
@@ -90,7 +90,7 @@ function evaluateStemPos(t: number): Vec3 {
 }
 
 function evaluateStemRadius(t: number): number {
-  return lerp(0.034, 0.0055, Math.pow(t, 0.72))
+  return lerp(0.035, 0.0055, Math.pow(t, 0.72))
 }
 
 function evaluateStemTangent(t: number): Vec3 {
@@ -101,81 +101,103 @@ function evaluateStemTangent(t: number): Vec3 {
 }
 
 /**
- * 28 overlapping 3D cupped rose petals in 5 staggered whorls.
- * Viewed in side-profile, whorls form a tall lush goblet bud at low bloom
- * and unfurl gracefully outward with curled blush-white rims at high bloom.
+ * 33 overlapping 3D cupped rose petals across 6 golden-angle whorls:
+ *   - Tight coiled spiral heart (whorl 0) so top-down view looks lush & authentic
+ *   - Mid cupped petals (whorls 1-3) forming a tall goblet bud and layered open rose
+ *   - Broad outer guard petals (whorls 4-5) unfolding wide with curled blush-white rims
  */
 function buildPetalDefs(): PetalDef[] {
   const whorls = [
+    // Tight coiled heart petals (visible right down inside the rose when opened or viewed from above)
     {
       count: 5,
-      baseRadius: 0.055,
-      baseY: 0.24,
-      height: 0.78,
-      maxWidth: 0.34,
-      cupDepth: 0.12,
-      closedFlare: -0.08,
-      openFlare: 0.22,
-      lipCurl: 0.10,
-      phase: 0.2,
-      phraseEach: 480,
+      baseRadius: 0.028,
+      baseY: 0.26,
+      height: 0.64,
+      maxWidth: 0.24,
+      cupDepth: 0.11,
+      closedFlare: -0.18,
+      openAngle: 0.24,
+      lipCurl: 0.14,
+      phase: 0.0,
+      phraseEach: 260,
       whorlT: 0.0,
+      doubleFace: true,
     },
     {
       count: 5,
-      baseRadius: 0.082,
-      baseY: 0.23,
-      height: 0.80,
-      maxWidth: 0.44,
-      cupDepth: 0.16,
-      closedFlare: 0.02,
-      openFlare: 0.42,
-      lipCurl: 0.16,
-      phase: 0.86,
-      phraseEach: 560,
-      whorlT: 0.22,
-    },
-    {
-      count: 6,
-      baseRadius: 0.108,
-      baseY: 0.22,
-      height: 0.79,
-      maxWidth: 0.50,
-      cupDepth: 0.18,
-      closedFlare: 0.11,
-      openFlare: 0.64,
-      lipCurl: 0.22,
-      phase: 0.44,
-      phraseEach: 610,
-      whorlT: 0.45,
-    },
-    {
-      count: 6,
-      baseRadius: 0.130,
-      baseY: 0.21,
+      baseRadius: 0.056,
+      baseY: 0.25,
       height: 0.75,
-      maxWidth: 0.55,
-      cupDepth: 0.20,
-      closedFlare: 0.20,
-      openFlare: 0.86,
-      lipCurl: 0.28,
-      phase: 1.02,
-      phraseEach: 640,
-      whorlT: 0.68,
+      maxWidth: 0.35,
+      cupDepth: 0.14,
+      closedFlare: -0.08,
+      openAngle: 0.48,
+      lipCurl: 0.22,
+      phase: 0.62,
+      phraseEach: 390,
+      whorlT: 0.18,
+      doubleFace: true,
+    },
+    {
+      count: 5,
+      baseRadius: 0.084,
+      baseY: 0.235,
+      height: 0.79,
+      maxWidth: 0.46,
+      cupDepth: 0.17,
+      closedFlare: 0.02,
+      openAngle: 0.74,
+      lipCurl: 0.30,
+      phase: 1.24,
+      phraseEach: 480,
+      whorlT: 0.38,
+      doubleFace: true,
     },
     {
       count: 6,
-      baseRadius: 0.145,
+      baseRadius: 0.112,
+      baseY: 0.22,
+      height: 0.80,
+      maxWidth: 0.54,
+      cupDepth: 0.19,
+      closedFlare: 0.10,
+      openAngle: 1.00,
+      lipCurl: 0.38,
+      phase: 0.42,
+      phraseEach: 520,
+      whorlT: 0.58,
+      doubleFace: false,
+    },
+    {
+      count: 6,
+      baseRadius: 0.134,
+      baseY: 0.21,
+      height: 0.77,
+      maxWidth: 0.61,
+      cupDepth: 0.21,
+      closedFlare: 0.17,
+      openAngle: 1.24,
+      lipCurl: 0.44,
+      phase: 1.02,
+      phraseEach: 560,
+      whorlT: 0.78,
+      doubleFace: false,
+    },
+    {
+      count: 6,
+      baseRadius: 0.150,
       baseY: 0.20,
-      height: 0.69,
-      maxWidth: 0.58,
-      cupDepth: 0.20,
-      closedFlare: 0.28,
-      openFlare: 1.08,
-      lipCurl: 0.34,
-      phase: 0.12,
-      phraseEach: 630,
-      whorlT: 0.90,
+      height: 0.72,
+      maxWidth: 0.66,
+      cupDepth: 0.22,
+      closedFlare: 0.24,
+      openAngle: 1.46,
+      lipCurl: 0.48,
+      phase: 0.14,
+      phraseEach: 560,
+      whorlT: 1.0,
+      doubleFace: false,
     },
   ]
 
@@ -190,15 +212,16 @@ function buildPetalDefs(): PetalDef[] {
         azimuth: (i / w.count) * Math.PI * 2 + w.phase + jitter,
         baseRadius: w.baseRadius,
         baseY: w.baseY,
-        height: w.height * (0.95 + Math.sin(i * 3.1 + wi) * 0.055),
+        height: w.height * (0.95 + Math.sin(i * 3.1 + wi) * 0.05),
         maxWidth: w.maxWidth * (0.94 + Math.cos(i * 2.7 + wi * 1.4) * 0.06),
         cupDepth: w.cupDepth,
         closedFlare: w.closedFlare,
-        openFlare: w.openFlare,
+        openAngle: w.openAngle,
         lipCurl: w.lipCurl,
         waveSeed: idx++ * 1.37,
         phraseTarget: w.phraseEach,
         whorlT: w.whorlT,
+        doubleFace: w.doubleFace,
       })
     }
   }
@@ -206,10 +229,7 @@ function buildPetalDefs(): PetalDef[] {
 }
 
 /**
- * 3 STRICTLY SINGLE curved rose leaves (no compound/trifoliate weed clusters):
- *   1. Upper-right broad arched leaf pointing slightly down-right
- *   2. Mid-left broad arched leaf pointing slightly down-left
- *   3. Lower-right smaller sleek leaf sweeping smoothly upward-right
+ * 3 STRICTLY SINGLE curved rose leaves (no compound/trifoliate weed clusters).
  */
 const SINGLE_LEAF_DEFS: readonly SingleLeafDef[] = [
   {
@@ -222,7 +242,7 @@ const SINGLE_LEAF_DEFS: readonly SingleLeafDef[] = [
     archHeight: 0.19,
     curveZ: 0.075,
     phase: 0.4,
-    brightBoost: 1.0,
+    brightBoost: 1.02,
     phraseTarget: 1180,
   },
   {
@@ -235,7 +255,7 @@ const SINGLE_LEAF_DEFS: readonly SingleLeafDef[] = [
     archHeight: 0.17,
     curveZ: 0.068,
     phase: 1.8,
-    brightBoost: 0.96,
+    brightBoost: 0.98,
     phraseTarget: 1060,
   },
   {
@@ -255,69 +275,54 @@ const SINGLE_LEAF_DEFS: readonly SingleLeafDef[] = [
 
 /** Evaluate a point on a 3D cupped petal surface (u ∈ [-1,1], v ∈ [0,1]) in resting rosebud shape */
 function evaluatePetalRest(p: PetalDef, u: number, v: number): Vec3 {
-  const cosA = Math.cos(p.azimuth)
-  const sinA = Math.sin(p.azimuth)
-
-  // Rounded goblet profile: swells outward smoothly around v=0.45, hugs inward near top lip v=0.92
-  const belly = Math.sin(Math.pow(v, 0.74) * Math.PI * 0.96)
+  const belly = Math.sin(Math.pow(v, 0.76) * Math.PI * 0.96)
+  // Rounded broad heart-like rose petal shoulders
   const shoulderWidth =
     p.maxWidth *
-    Math.pow(Math.sin(Math.pow(v, 0.66) * Math.PI), 0.62) *
+    Math.pow(Math.sin(Math.pow(v, 0.66) * Math.PI), 0.58) *
     (0.32 + 0.68 * smoothstep(0, 0.34, v))
 
-  // Scalloped soft crest along the upper edge for organic rose silhouette
+  // Gentle soft scallop crest along the top lip
   const crestWave =
     Math.pow(v, 3.0) *
-    (Math.cos(u * Math.PI * 0.5) * 0.045 + Math.sin(u * 4.5 + p.waveSeed) * 0.018)
+    (Math.cos(u * Math.PI * 0.5) * 0.05 + Math.sin(u * 4.2 + p.waveSeed) * 0.015)
 
   const localHeight = v * p.height + crestWave
 
   // Cupped cylindrical wrapping around the rose core + slight rolled rim lip
-  const radialBase = p.baseRadius + belly * (0.14 + p.whorl * 0.036)
-  const closedShift = Math.sin(p.closedFlare) * v * p.height * 0.42
-  const rimCurve = v > 0.78 ? Math.pow((v - 0.78) / 0.22, 2) * 0.038 * (1 - 0.4 * u * u) : 0
-  const cupIndent = -u * u * p.cupDepth * Math.sin(v * Math.PI * 0.9)
+  const radialBase = p.baseRadius + belly * (0.12 + p.whorl * 0.030)
+  const closedShift = Math.sin(p.closedFlare) * v * p.height * 0.38
+  const rimCurve = v > 0.76 ? Math.pow((v - 0.76) / 0.24, 2) * 0.035 * (1 - 0.35 * u * u) : 0
+  const cupIndent = -u * u * p.cupDepth * Math.sin(v * Math.PI * 0.92)
 
-  // Slightly curve horizontally around the rose axis (makes overlapping petals hug cleanly)
-  const wrapAngle = (u * 0.5 * shoulderWidth) / Math.max(0.18, radialBase + 0.08)
-  const r = Math.max(0.02, radialBase + closedShift + rimCurve + cupIndent)
+  const wrapAngle = (u * 0.5 * shoulderWidth) / Math.max(0.16, radialBase + 0.07)
+  const r = Math.max(0.015, radialBase + closedShift + rimCurve + cupIndent)
   const finalAz = p.azimuth + wrapAngle
 
   return {
     x: Math.cos(finalAz) * r,
     y: p.baseY + localHeight,
-    z: Math.sin(finalAz) * r + (cosA - cosA + sinA - sinA),
+    z: Math.sin(finalAz) * r,
   }
 }
 
-/**
- * Evaluate a point on a SINGLE curved arched rose leaf blade.
- *   u ∈ [0, 1]: base at stem -> sharp pointed tip
- *   w ∈ [-1, 1]: lower curved margin -> upper rounded arch crest
- */
 function evaluateSingleLeaf(leaf: SingleLeafDef, u: number, w: number): Vec3 {
   const anchor = evaluateStemPos(leaf.stemT)
   const dirX = leaf.tipDx
   const dirY = leaf.tipDy
 
-  // Smooth arched spine curve from stem attachment to tip
   const arch = Math.sin(u * Math.PI) * leaf.archHeight
   const midX = anchor.x + dirX * u
   const midY = anchor.y + dirY * u + arch * 0.45
   const midZ = anchor.z + Math.sin(u * Math.PI) * leaf.curveZ
 
-  // Tangent perpendicular in XY for clean broad blade thickness
   const spineLen = Math.hypot(dirX, dirY) || 1
   const nx = (-dirY / spineLen) * leaf.side
   const ny = (dirX / spineLen) * leaf.side
 
-  // Classic single rose-leaf width envelope: rounded swelling body -> sharp pointed tip
   const env = Math.pow(Math.sin(Math.pow(u, 0.72) * Math.PI), 0.74)
-  // Upper side swells higher into a graceful arch; lower side stays tauter
   const asym = w > 0 ? 1.18 : 0.76
   const bladeOffset = w * leaf.maxWidth * 0.5 * env * asym
-
-  // Subtle V-fold curvature along the center midrib
   const midribFold = (1 - Math.abs(w)) * env * 0.022
 
   return {
@@ -327,7 +332,9 @@ function evaluateSingleLeaf(leaf: SingleLeafDef, u: number, w: number): Vec3 {
   }
 }
 
-const BG_VERT = `#version 300 es
+// ───────────────────────────── SHADERS ─────────────────────────────
+
+const FULLSCREEN_VERT = `#version 300 es
 precision highp float;
 const vec2 POS[3] = vec2[](
   vec2(-1.0, -1.0),
@@ -348,35 +355,41 @@ in vec2 vUv;
 out vec4 fragColor;
 uniform vec2 uResolution;
 uniform float uTime;
+uniform float uBloom;
 void main() {
   vec2 uv = vUv;
   float aspect = uResolution.x / max(1.0, uResolution.y);
-  vec2 roseCenter = vec2(0.5, 0.64);
-  vec2 dRose = (uv - roseCenter) * vec2(aspect, 1.0);
-  float rRose = length(dRose);
-
+  vec2 roseCenter = vec2(0.5, 0.62);
+  float rRose = length((uv - roseCenter) * vec2(aspect, 1.0));
   vec2 stemCenter = vec2(0.5, 0.34);
-  vec2 dStem = (uv - stemCenter) * vec2(aspect, 1.0);
-  float rStem = length(dStem);
+  float rStem = length((uv - stemCenter) * vec2(aspect, 1.0));
 
-  vec3 col = mix(vec3(0.012, 0.004, 0.020), vec3(0.042, 0.010, 0.056), smoothstep(0.0, 1.0, uv.y));
-  // Subtle cosmic violet nebula glow
-  float neb = exp(-pow(length((uv - vec2(0.56, 0.44)) * vec2(aspect * 0.72, 1.1)), 2.0) * 3.0);
-  col += vec3(0.060, 0.016, 0.082) * neb * (0.88 + 0.12 * sin(uTime * 0.35));
+  vec3 col = mix(vec3(0.014, 0.004, 0.024), vec3(0.048, 0.012, 0.068), smoothstep(0.0, 1.0, uv.y));
 
-  // Soft velvet aura behind the rose head
-  col += vec3(0.18, 0.022, 0.095) * exp(-rRose * rRose * 7.5);
-  col += vec3(0.02, 0.11, 0.065) * exp(-rStem * rStem * 9.0);
+  // Gently swirling cosmic nebula haze behind the rose
+  vec2 nebPos = vec2(0.52 + sin(uTime * 0.25) * 0.06, 0.45 + cos(uTime * 0.19) * 0.04);
+  float neb = exp(-pow(length((uv - nebPos) * vec2(aspect * 0.72, 1.1)), 2.0) * 2.8);
+  col += vec3(0.075, 0.018, 0.105) * neb * (0.85 + 0.15 * sin(uTime * 0.45));
 
-  // Delicate vignette
-  float vig = smoothstep(1.15, 0.25, length((uv - 0.5) * vec2(aspect * 0.65, 1.0)));
-  col *= mix(0.65, 1.0, vig);
+  // Luminous breathing aura behind the rose head (brightens slightly as rose blooms)
+  float pulse = 0.88 + 0.12 * sin(uTime * 0.85);
+  col += vec3(0.24, 0.028, 0.13) * exp(-rRose * rRose * 6.5) * pulse * (0.85 + 0.35 * uBloom);
+  col += vec3(0.025, 0.13, 0.08) * exp(-rStem * rStem * 8.5) * pulse;
+
+  // Soft cinematic vignette
+  float vig = smoothstep(1.22, 0.24, length((uv - 0.5) * vec2(aspect * 0.65, 1.0)));
+  col *= mix(0.60, 1.0, vig);
 
   fragColor = vec4(col, 1.0);
 }
 `
 
 const SHARED_TRANSFORM_GLSL = `
+/**
+ * Botanical hinge-based blooming:
+ * Each petal rotates smoothly outward around its base pivot on the receptacle
+ * like a real rigid-cupped rose petal, plus a delicate backward lip curl at high bloom.
+ */
 vec3 applyRoseMotion(vec3 p, vec4 meta, float bloom, float time, out float flareAmount) {
   float kind = meta.x;
   float az = meta.y;
@@ -387,44 +400,52 @@ vec3 applyRoseMotion(vec3 p, vec4 meta, float bloom, float time, out float flare
   vec3 outP = p;
 
   if (kind < 0.5) {
-    // 3D petal hinge unfolding outward around the rose collar
-    float stagger = smoothstep(whorlT * 0.42, 1.0, bloom);
-    float maxFlare = mix(0.18, 0.92, whorlT);
-    float bend = stagger * maxFlare * pow(max(0.0, v), 0.88);
+    // Smooth staggered whorl opening: outer petals unfurl gracefully before inner heart
+    float startB = mix(0.24, 0.0, whorlT);
+    float endB = mix(1.0, 0.86, whorlT);
+    float stagger = smoothstep(startB, endB, bloom);
     flareAmount = stagger;
 
+    // Exact per-whorl rigid hinge angle (rad)
+    float maxAngle = mix(0.22, 1.28, pow(whorlT, 0.88));
+    float hingeAngle = stagger * maxAngle;
+
     vec2 radDir = vec2(cos(az), sin(az));
-    vec3 pivot = vec3(radDir.x * 0.075, 0.22, radDir.y * 0.075);
+    float rPivot = mix(0.032, 0.125, whorlT);
+    vec3 pivot = vec3(radDir.x * rPivot, 0.22, radDir.y * rPivot);
     vec3 rel = p - pivot;
+
     float radial = dot(rel.xz, radDir);
     vec2 tangComp = rel.xz - radDir * radial;
 
-    float c = cos(bend);
-    float s = sin(bend);
+    // True rigid hinge rotation around the tangential axis -> zero ugly skewing!
+    float c = cos(hingeAngle);
+    float s = sin(hingeAngle);
     float newRadial = radial * c + rel.y * s;
     float newY = -radial * s + rel.y * c;
 
-    // Gentle outward lip roll at full bloom
-    float curl = max(0.0, v - 0.66) / 0.34;
-    newRadial += curl * curl * stagger * (0.045 + 0.09 * whorlT);
-    newY -= curl * curl * stagger * (0.025 + 0.045 * whorlT);
+    // Graceful outward lip curl ONLY along the rolled top margin as petal opens
+    float curl = max(0.0, (v - 0.62) / 0.38);
+    float curlAmp = curl * curl * stagger * (0.055 + 0.115 * whorlT);
+    newRadial += curlAmp;
+    newY -= curlAmp * 0.58;
 
-    // Subtle organic breathing
-    float breath = sin(time * 0.95 + az * 1.5 + whorlT * 2.0) * 0.008 * v;
+    // Subtle living breeze breathing
+    float breath = sin(time * 0.9 + az * 1.4 + whorlT * 1.8) * 0.007 * v;
     newRadial += breath;
 
     outP = pivot + vec3(radDir.x * newRadial + tangComp.x, newY, radDir.y * newRadial + tangComp.y);
   } else if (kind < 1.5) {
-    // Sepals flare gently wider as rose opens
-    float droop = bloom * 0.20 * v;
+    // Slender sepals flare smoothly outward & slightly down under opening petals
+    float droop = smoothstep(0.0, 1.0, bloom) * 0.32 * v;
     vec2 radDir = normalize(p.xz + vec2(0.0001));
-    outP.xz += radDir * droop * 0.25;
-    outP.y -= droop * 0.30;
+    outP.xz += radDir * droop * 0.32;
+    outP.y -= droop * 0.36;
   } else {
-    // Stem (kind=2) and single leaves (kind=3) sway together smoothly
+    // Stem (kind=2) and 3 single leaves (kind=3) sway gently together
     float hFactor = smoothstep(-1.25, 0.22, p.y);
-    float sway = sin(time * 0.78) * 0.018 * hFactor;
-    float leafFlutter = (kind > 2.5) ? sin(time * 1.25 + az) * 0.012 * v : 0.0;
+    float sway = sin(time * 0.72) * 0.018 * hFactor;
+    float leafFlutter = (kind > 2.5) ? sin(time * 1.15 + az) * 0.014 * v : 0.0;
     outP.x += sway;
     outP.y += leafFlutter;
   }
@@ -459,47 +480,46 @@ uniform float uPitch;
 uniform float uAspect;
 
 out vec4 vColor;
-out float vEdge;
+out float vRim;
 
 ${SHARED_TRANSFORM_GLSL}
 
 void main() {
   float flare = 0.0;
   vec3 world = applyRoseMotion(aPos, aMeta, uBloom, uTime, flare);
-  // Tuck backing surface slightly behind phrase layer to eliminate z-fighting
-  world -= aNormal * 0.0055;
+  // Subtle recessed velvet shell behind phrase text
+  world -= aNormal * 0.0035;
 
-  // Apply gentle whole-scene camera orbit
-  vec3 v = rotateView(world - vec3(0.0, -0.08, 0.0), uYaw, uPitch);
-  // Subtle perspective projection
-  float zDist = 4.6 - v.z;
-  float persp = 4.6 / max(1.0, zDist);
+  vec3 v = rotateView(world - vec3(0.0, -0.06, 0.0), uYaw, uPitch);
+  float zDist = 4.5 - v.z;
+  float persp = 4.5 / max(0.85, zDist);
 
   vec2 ndc;
   ndc.y = (v.y * persp * 0.78 + uPan.y) * uZoom;
   ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x) * uZoom;
 
-  // Convert eye depth to [0,1] NDC z
-  float zNdc = clamp((-v.z) * 0.35 + 0.5, 0.01, 0.99);
+  float zNdc = clamp((-v.z) * 0.32 + 0.5, 0.01, 0.99);
   gl_Position = vec4(ndc, zNdc, 1.0);
   vColor = aColor;
-  vEdge = aMeta.z;
+  vRim = smoothstep(0.65, 1.0, aMeta.z) * (aMeta.x < 0.5 ? 1.0 : 0.45);
 }
 `
 
 const BACKING_FRAG = `#version 300 es
 precision highp float;
 in vec4 vColor;
-in float vEdge;
+in float vRim;
 out vec4 fragColor;
 void main() {
-  fragColor = vColor;
+  // Subtle velvet edge luminescence along outer petal rims
+  vec3 col = vColor.rgb + vec3(0.18, 0.03, 0.10) * vRim;
+  fragColor = vec4(col, vColor.a);
 }
 `
 
 const PHRASE_VERT = `#version 300 es
 precision highp float;
-layout(location = 0) in vec2 aCorner; // [-0.5, 0.5] quad
+layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec3 aAnchor;
 layout(location = 2) in vec3 aRight;
 layout(location = 3) in vec3 aUp;
@@ -531,23 +551,22 @@ void main() {
   vec3 localOffset = (pR - center) * (aCorner.x * 2.0) + (pU - center) * (aCorner.y * 2.0);
   vec3 world = center + localOffset;
 
-  vec3 v = rotateView(world - vec3(0.0, -0.08, 0.0), uYaw, uPitch);
-  float zDist = 4.6 - v.z;
-  float persp = 4.6 / max(1.0, zDist);
+  vec3 v = rotateView(world - vec3(0.0, -0.06, 0.0), uYaw, uPitch);
+  float zDist = 4.5 - v.z;
+  float persp = 4.5 / max(0.85, zDist);
 
   vec2 ndc;
   ndc.y = (v.y * persp * 0.78 + uPan.y) * uZoom;
   ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x) * uZoom;
 
-  // Keep phrase cleanly in front of its own backing depth without bleeding through nearer petals
-  float zNdc = clamp((-v.z - 0.006) * 0.35 + 0.5, 0.005, 0.985);
+  float zNdc = clamp((-v.z - 0.006) * 0.32 + 0.5, 0.005, 0.985);
   gl_Position = vec4(ndc, zNdc, 1.0);
 
-  // Atlas UV mapping (flip Y for top-down canvas coordinates)
   vec2 qt = aCorner + 0.5;
   vUv = vec2(mix(aUvRect.x, aUvRect.z, qt.x), mix(aUvRect.w, aUvRect.y, qt.y));
   vColor = aColor;
-  vBoost = 1.0 + 0.08 * sin(uTime * 1.4 + aMeta.y * 3.1 + aMeta.z * 7.2);
+  // Soft traveling luminous shimmer along the rose petals & leaves
+  vBoost = 1.0 + 0.14 * sin(uTime * 1.9 + aMeta.y * 3.2 - aMeta.z * 6.5);
 }
 `
 
@@ -564,22 +583,20 @@ out vec4 fragColor;
 
 void main() {
   float texA = texture(uAtlas, vUv).a;
-  // Slightly softer when zoomed out for luminous shimmer; razor crisp when zoomed in to read words
   float lo = mix(0.14, 0.30, smoothstep(1.2, 4.0, uZoom));
-  float hi = mix(0.62, 0.56, smoothstep(1.2, 4.0, uZoom));
+  float hi = mix(0.60, 0.56, smoothstep(1.2, 4.0, uZoom));
   float alpha = smoothstep(lo, hi, texA) * vColor.a;
   if (alpha < 0.05) discard;
 
-  vec3 col = vColor.rgb * vBoost;
-  fragColor = vec4(col, alpha);
+  fragColor = vec4(vColor.rgb * vBoost, alpha);
 }
 `
 
 const STAR_VERT = `#version 300 es
 precision highp float;
-layout(location = 0) in vec3 aPos;
+layout(location = 0) in vec4 aOrb;   // radius, yBase, phase, speed/lane
 layout(location = 1) in vec4 aColor;
-layout(location = 2) in vec3 aProps; // size, phase, kind (0=dust, 1=4-point diamond star)
+layout(location = 2) in vec3 aProps; // size, twinklePhase, kind (0=twirl dust, 1=bg dust, 2=4-point star)
 
 uniform float uTime;
 uniform float uZoom;
@@ -588,6 +605,7 @@ uniform float uYaw;
 uniform float uPitch;
 uniform float uAspect;
 uniform float uDpr;
+uniform float uBloom;
 
 out vec4 vColor;
 out float vKind;
@@ -603,26 +621,59 @@ vec3 rotateView(vec3 p, float yaw, float pitch) {
 }
 
 void main() {
-  vec3 p = aPos;
-  if (aProps.z < 0.5) {
-    // Gentle drift along the cosmic stardust ribbon
-    p.x += sin(uTime * 0.25 + aProps.y) * 0.025;
-    p.y += cos(uTime * 0.22 + aProps.y * 1.3) * 0.02;
+  float kind = aProps.z;
+  vec3 p;
+  float depthTestBias = 0.0;
+
+  if (kind < 0.5) {
+    // TRUE 3D spiraling glittery twirl ribbon orbiting continuously around the rose!
+    float baseAngle = aOrb.z;
+    float speed = aOrb.w;
+    float theta = baseAngle + uTime * speed;
+    float lane = fract(aProps.y * 7.13) - 0.5;
+    float rad = aOrb.x * (0.94 + 0.14 * uBloom) + sin(uTime * 0.9 + baseAngle * 2.0) * 0.05;
+    float yWave = aOrb.y + sin(theta * 1.5 + uTime * 0.55) * 0.12 + lane * 0.10;
+    // Slight rising spiral drift
+    p = vec3(cos(theta) * rad, yWave, sin(theta) * rad);
+  } else if (kind < 1.5) {
+    // Gently floating ambient glitter specks
+    float drift = uTime * aOrb.w * 0.45;
+    p = vec3(
+      aOrb.x + sin(drift + aOrb.z) * 0.06,
+      aOrb.y + cos(drift * 0.8 + aOrb.z * 1.4) * 0.05,
+      sin(aOrb.z * 2.3) * 0.9 - 0.25
+    );
+  } else {
+    // Crisp 4-point diamond stars slowly orbiting gently around the rose
+    float theta = aOrb.z + uTime * aOrb.w * 0.35;
+    p = vec3(
+      cos(theta) * aOrb.x,
+      aOrb.y + sin(uTime * 0.65 + aProps.y) * 0.03,
+      sin(theta) * aOrb.x * 0.65
+    );
+    depthTestBias = -0.02;
   }
 
-  vec3 v = rotateView(p - vec3(0.0, -0.08, 0.0), uYaw * 0.45, uPitch * 0.35);
-  float zDist = 4.6 - v.z;
-  float persp = 4.6 / max(1.0, zDist);
+  vec3 v = rotateView(p - vec3(0.0, -0.06, 0.0), uYaw, uPitch);
+  float zDist = 4.5 - v.z;
+  float persp = 4.5 / max(0.85, zDist);
 
   vec2 ndc;
-  ndc.y = (v.y * persp * 0.78 + uPan.y * 0.55) * mix(1.0, uZoom, 0.55);
-  ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x * 0.55) * mix(1.0, uZoom, 0.55);
+  float zScale = (kind > 0.5 && kind < 1.5) ? mix(1.0, uZoom, 0.45) : uZoom;
+  float pScale = (kind > 0.5 && kind < 1.5) ? 0.45 : 1.0;
+  ndc.y = (v.y * persp * 0.78 + uPan.y * pScale) * zScale;
+  ndc.x = (v.x * persp * 0.78 / uAspect + uPan.x * pScale) * zScale;
 
-  gl_Position = vec4(ndc, 0.96, 1.0);
-  float twinkle = 0.65 + 0.35 * sin(uTime * (aProps.z > 0.5 ? 2.1 : 1.1) + aProps.y * 6.283);
-  gl_PointSize = aProps.x * uDpr * mix(0.85, 1.25, twinkle) * clamp(persp, 0.7, 1.4);
+  float zNdc = (kind > 0.5 && kind < 1.5)
+    ? 0.97
+    : clamp((-v.z + depthTestBias) * 0.32 + 0.5, 0.005, 0.985);
+  gl_Position = vec4(ndc, zNdc, 1.0);
+
+  float twinkleSpeed = (kind > 1.5) ? 2.6 : (kind < 0.5) ? 3.4 : 1.5;
+  float twinkle = 0.52 + 0.48 * sin(uTime * twinkleSpeed + aProps.y * 6.28318);
+  gl_PointSize = aProps.x * uDpr * mix(0.72, 1.38, twinkle) * clamp(persp, 0.65, 1.55);
   vColor = aColor;
-  vKind = aProps.z;
+  vKind = kind;
   vTwinkle = twinkle;
 }
 `
@@ -637,19 +688,74 @@ out vec4 fragColor;
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float alpha = 0.0;
-  if (vKind > 0.5) {
-    // Crisp 4-point diamond sparkle star matching the reference image
-    float dist = length(p);
-    float core = exp(-dist * dist * 16.0);
-    float spikeX = exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 2.6);
-    float spikeY = exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 2.6);
-    alpha = clamp(core * 1.1 + max(spikeX, spikeY) * 0.95, 0.0, 1.0) * vTwinkle;
+  if (vKind > 1.5) {
+    // Crisp 4-point diamond sparkle star
+    float d = length(p);
+    float core = exp(-d * d * 15.0);
+    float spikeX = exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 2.4);
+    float spikeY = exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 2.4);
+    alpha = clamp(core * 1.15 + max(spikeX, spikeY) * 1.0, 0.0, 1.0) * vTwinkle;
   } else {
     float r2 = dot(p, p);
-    alpha = exp(-r2 * 4.5) * vTwinkle;
+    float soft = exp(-r2 * 4.2);
+    float hot = exp(-r2 * 18.0);
+    alpha = clamp(soft * 0.72 + hot * 0.65, 0.0, 1.0) * vTwinkle;
   }
   if (alpha < 0.02) discard;
   fragColor = vec4(vColor.rgb, vColor.a * alpha);
+}
+`
+
+// ─────────── Post-Processing Separable Gaussian Bloom Shaders ───────────
+
+const BRIGHT_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+out vec4 fragColor;
+void main() {
+  vec3 col = texture(uScene, vUv).rgb;
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  // Extract luminous petal rims, bright leaves, collar, stars & glittery twirl
+  float mask = smoothstep(0.18, 0.85, lum);
+  fragColor = vec4(col * mask, 1.0);
+}
+`
+
+const BLUR_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uDir; // (1/w, 0) or (0, 1/h)
+out vec4 fragColor;
+void main() {
+  // 9-tap separable Gaussian kernel
+  vec3 sum = texture(uTex, vUv).rgb * 0.227027;
+  sum += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+  sum += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+  sum += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+  sum += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+  fragColor = vec4(sum, 1.0);
+}
+`
+
+const COMPOSITE_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uBloomTex;
+uniform float uTime;
+uniform float uBloomStrength;
+out vec4 fragColor;
+void main() {
+  vec3 base = texture(uScene, vUv).rgb;
+  vec3 glow = texture(uBloomTex, vUv).rgb;
+  // Soft pulsing glow strength (reduces slightly when deeply zoomed so tiny letters stay super crisp)
+  float pulse = 0.90 + 0.10 * sin(uTime * 0.95);
+  vec3 col = base + glow * uBloomStrength * pulse;
+  // Gentle filmlike highlight roll-off to keep bright blush-white petals silky
+  col = col / (vec3(1.0) + col * 0.14);
+  fragColor = vec4(col, 1.0);
 }
 `
 
@@ -684,14 +790,64 @@ function linkProgram(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: strin
   return prog
 }
 
+interface RenderTarget {
+  fbo: WebGLFramebuffer
+  tex: WebGLTexture
+  depth?: WebGLRenderbuffer
+  width: number
+  height: number
+}
+
+function createRenderTarget(
+  gl: WebGL2RenderingContext,
+  width: number,
+  height: number,
+  withDepth: boolean,
+): RenderTarget {
+  const w = Math.max(1, width)
+  const h = Math.max(1, height)
+  const fbo = gl.createFramebuffer()!
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+
+  const tex = gl.createTexture()!
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+
+  let depth: WebGLRenderbuffer | undefined
+  if (withDepth) {
+    depth = gl.createRenderbuffer()!
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth)
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  return { fbo, tex, depth, width: w, height: h }
+}
+
+function destroyRenderTarget(gl: WebGL2RenderingContext, rt: RenderTarget | null): void {
+  if (!rt) return
+  gl.deleteFramebuffer(rt.fbo)
+  gl.deleteTexture(rt.tex)
+  if (rt.depth) gl.deleteRenderbuffer(rt.depth)
+}
+
 export class RoseWebGLEngine {
   private gl: WebGL2RenderingContext
   private bgProg: WebGLProgram
   private backingProg: WebGLProgram
   private phraseProg: WebGLProgram
   private starProg: WebGLProgram
+  private brightProg: WebGLProgram
+  private blurProg: WebGLProgram
+  private compositeProg: WebGLProgram
 
-  private bgVao: WebGLVertexArrayObject
+  private fullscreenVao: WebGLVertexArrayObject
   private backingVao: WebGLVertexArrayObject
   private backingVertexCount: number
   private phraseVao: WebGLVertexArrayObject
@@ -700,11 +856,17 @@ export class RoseWebGLEngine {
   private starCount: number
   private atlasTex: WebGLTexture
 
+  // Bloom post-processing FBOs
+  private sceneRT: RenderTarget | null = null
+  private bloomRT0: RenderTarget | null = null
+  private bloomRT1: RenderTarget | null = null
+
   public readonly stats: RoseSceneStats
 
   // Uniform locations
   private uBgRes: WebGLUniformLocation | null
   private uBgTime: WebGLUniformLocation | null
+  private uBgBloom: WebGLUniformLocation | null
 
   private uBackBloom: WebGLUniformLocation | null
   private uBackTime: WebGLUniformLocation | null
@@ -730,6 +892,15 @@ export class RoseWebGLEngine {
   private uStarPitch: WebGLUniformLocation | null
   private uStarAspect: WebGLUniformLocation | null
   private uStarDpr: WebGLUniformLocation | null
+  private uStarBloom: WebGLUniformLocation | null
+
+  private uBrightScene: WebGLUniformLocation | null
+  private uBlurTex: WebGLUniformLocation | null
+  private uBlurDir: WebGLUniformLocation | null
+  private uCompScene: WebGLUniformLocation | null
+  private uCompBloom: WebGLUniformLocation | null
+  private uCompTime: WebGLUniformLocation | null
+  private uCompStrength: WebGLUniformLocation | null
 
   private buffers: WebGLBuffer[] = []
 
@@ -745,15 +916,17 @@ export class RoseWebGLEngine {
     }
     this.gl = gl
 
-    // Compile shader programs
-    this.bgProg = linkProgram(gl, BG_VERT, BG_FRAG)
+    this.bgProg = linkProgram(gl, FULLSCREEN_VERT, BG_FRAG)
     this.backingProg = linkProgram(gl, BACKING_VERT, BACKING_FRAG)
     this.phraseProg = linkProgram(gl, PHRASE_VERT, PHRASE_FRAG)
     this.starProg = linkProgram(gl, STAR_VERT, STAR_FRAG)
+    this.brightProg = linkProgram(gl, FULLSCREEN_VERT, BRIGHT_FRAG)
+    this.blurProg = linkProgram(gl, FULLSCREEN_VERT, BLUR_FRAG)
+    this.compositeProg = linkProgram(gl, FULLSCREEN_VERT, COMPOSITE_FRAG)
 
-    // Uniform lookups
     this.uBgRes = gl.getUniformLocation(this.bgProg, 'uResolution')
     this.uBgTime = gl.getUniformLocation(this.bgProg, 'uTime')
+    this.uBgBloom = gl.getUniformLocation(this.bgProg, 'uBloom')
 
     this.uBackBloom = gl.getUniformLocation(this.backingProg, 'uBloom')
     this.uBackTime = gl.getUniformLocation(this.backingProg, 'uTime')
@@ -779,15 +952,21 @@ export class RoseWebGLEngine {
     this.uStarPitch = gl.getUniformLocation(this.starProg, 'uPitch')
     this.uStarAspect = gl.getUniformLocation(this.starProg, 'uAspect')
     this.uStarDpr = gl.getUniformLocation(this.starProg, 'uDpr')
+    this.uStarBloom = gl.getUniformLocation(this.starProg, 'uBloom')
 
-    // Build crisp 2048x2048 phrase atlas texture
+    this.uBrightScene = gl.getUniformLocation(this.brightProg, 'uScene')
+    this.uBlurTex = gl.getUniformLocation(this.blurProg, 'uTex')
+    this.uBlurDir = gl.getUniformLocation(this.blurProg, 'uDir')
+    this.uCompScene = gl.getUniformLocation(this.compositeProg, 'uScene')
+    this.uCompBloom = gl.getUniformLocation(this.compositeProg, 'uBloomTex')
+    this.uCompTime = gl.getUniformLocation(this.compositeProg, 'uTime')
+    this.uCompStrength = gl.getUniformLocation(this.compositeProg, 'uBloomStrength')
+
     const atlas = buildPhraseAtlas(fontFamily)
     this.atlasTex = this.createAtlasTexture(atlas.canvas)
 
-    // Background VAO (empty, uses gl_VertexID)
-    this.bgVao = gl.createVertexArray()!
+    this.fullscreenVao = gl.createVertexArray()!
 
-    // Build 3D rose geometry + 22,000 instanced phrases
     const petals = buildPetalDefs()
     const backing = this.buildBackingGeometry(petals)
     this.backingVao = backing.vao
@@ -833,10 +1012,8 @@ export class RoseWebGLEngine {
     return tex
   }
 
-  /** Build solid depth-writing dark velvet backing meshes behind petals, sepals, stem & 3 single leaves */
   private buildBackingGeometry(petals: PetalDef[]): { vao: WebGLVertexArrayObject; count: number } {
-    const data: number[] = [] // pos(3), normal(3), color(4), meta(4) = 14 floats/vertex
-
+    const data: number[] = []
     const pushVert = (
       p: Vec3,
       n: Vec3,
@@ -872,17 +1049,16 @@ export class RoseWebGLEngine {
       pushVert(p01, n, c1[0], c1[1], c1[2], c1[3], meta1[0], meta1[1], meta1[2], meta1[3])
     }
 
-    // Petals backing (deep velvety burgundy-magenta so rear petals occlude cleanly)
     const uSegs = 8
     const vSegs = 10
     for (const p of petals) {
       for (let iv = 0; iv < vSegs; iv++) {
         const v0 = iv / vSegs
         const v1 = (iv + 1) / vSegs
-        const shade0 = lerp(0.10, 0.24 + p.whorlT * 0.08, v0)
-        const shade1 = lerp(0.10, 0.24 + p.whorlT * 0.08, v1)
-        const c0: [number, number, number, number] = [shade0 * 0.85, shade0 * 0.08, shade0 * 0.34, 0.96]
-        const c1: [number, number, number, number] = [shade1 * 0.96, shade1 * 0.14, shade1 * 0.44, 0.96]
+        const shade0 = lerp(0.11, 0.28 + p.whorlT * 0.08, v0)
+        const shade1 = lerp(0.11, 0.28 + p.whorlT * 0.08, v1)
+        const c0: [number, number, number, number] = [shade0 * 0.88, shade0 * 0.09, shade0 * 0.36, 0.96]
+        const c1: [number, number, number, number] = [shade1 * 1.0, shade1 * 0.16, shade1 * 0.48, 0.96]
         for (let iu = 0; iu < uSegs; iu++) {
           const u0 = lerp(-1, 1, iu / uSegs)
           const u1 = lerp(-1, 1, (iu + 1) / uSegs)
@@ -896,7 +1072,6 @@ export class RoseWebGLEngine {
               { x: p01.x - p00.x, y: p01.y - p00.y, z: p01.z - p00.z },
             ),
           )
-          // Ensure normal points outward from rose axis
           if (n.x * p00.x + n.z * p00.z < 0) {
             n.x = -n.x
             n.y = -n.y
@@ -917,7 +1092,6 @@ export class RoseWebGLEngine {
       }
     }
 
-    // Stem dark emerald core tube
     const stemSegs = 28
     const radialSegs = 8
     for (let i = 0; i < stemSegs; i++) {
@@ -941,15 +1115,14 @@ export class RoseWebGLEngine {
           p11,
           p01,
           n,
-          [0.02, 0.14, 0.075, 0.96],
-          [0.02, 0.18, 0.095, 0.96],
+          [0.03, 0.16, 0.085, 0.96],
+          [0.03, 0.21, 0.11, 0.96],
           [2, 0, t0, 0],
           [2, 0, t1, 0],
         )
       }
     }
 
-    // 3 single leaves dark emerald backing blades
     const luSegs = 12
     const lwSegs = 6
     for (const leaf of SINGLE_LEAF_DEFS) {
@@ -964,8 +1137,8 @@ export class RoseWebGLEngine {
           const p11 = evaluateSingleLeaf(leaf, u1, w1)
           const p01 = evaluateSingleLeaf(leaf, u0, w1)
           const n: Vec3 = { x: 0, y: 0, z: 1 }
-          const bright0 = 0.07 + smoothstep(-0.2, 1.0, w0) * 0.12
-          const bright1 = 0.07 + smoothstep(-0.2, 1.0, w1) * 0.12
+          const bright0 = 0.08 + smoothstep(-0.2, 1.0, w0) * 0.13
+          const bright1 = 0.08 + smoothstep(-0.2, 1.0, w1) * 0.13
           pushQuad(
             p00,
             p10,
@@ -973,7 +1146,7 @@ export class RoseWebGLEngine {
             p01,
             n,
             [bright0 * 0.18, bright0 * 0.95, bright0 * 0.52, 0.94],
-            [bright1 * 0.20, bright1 * 1.05, bright1 * 0.60, 0.94],
+            [bright1 * 0.20, bright1 * 1.08, bright1 * 0.62, 0.94],
             [3, leaf.phase, u0, 0],
             [3, leaf.phase, u1, 0],
           )
@@ -1002,13 +1175,12 @@ export class RoseWebGLEngine {
     return { vao, count: data.length / 14 }
   }
 
-  /** Build ~22,000 crisp GPU-instanced phrase quads across petals, calyx, sepals, stem & 3 single leaves */
   private buildPhraseInstances(
     petals: PetalDef[],
     atlasEntries: ReturnType<typeof buildPhraseAtlas>['entries'],
   ): { vao: WebGLVertexArrayObject; count: number } {
     const rng = createRng(424242)
-    const instanceData: number[] = [] // 23 floats per instance
+    const instanceData: number[] = []
     let langCursor = 0
 
     const pushInstance = (
@@ -1054,10 +1226,10 @@ export class RoseWebGLEngine {
       )
     }
 
-    // 1) ROSE PETALS (~16,400 phrase instances flowing vertically/curved up each cupped petal!)
+    // 1) 33 cupped rose petals (+ subtle inner-face shimmer on core whorls for breathtaking top-down view!)
     for (const p of petals) {
-      const cols = 16
-      const rows = Math.max(18, Math.round(p.phraseTarget / cols))
+      const cols = p.whorl <= 1 ? 14 : 16
+      const rows = Math.max(16, Math.round(p.phraseTarget / cols))
       for (let row = 0; row < rows; row++) {
         const vBase = (row + 0.5) / rows
         for (let col = 0; col < cols; col++) {
@@ -1069,43 +1241,75 @@ export class RoseWebGLEngine {
           const pUp = evaluatePetalRest(p, u, Math.min(1, v + 0.025))
           const pSide = evaluatePetalRest(p, clamp(u + 0.03, -1, 1), v)
 
-          // Phrases run gracefully along the vertical petal curve (matching reference shimmering texture)
-          let rightDir = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
+          const rightDir = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
           let sideDir = normalize({ x: pSide.x - pos.x, y: pSide.y - pos.y, z: pSide.z - pos.z })
           let normal = normalize(cross(rightDir, sideDir))
-          // Ensure outward facing normal
           if (normal.x * pos.x + normal.z * pos.z < 0) {
             normal = { x: -normal.x, y: -normal.y, z: -normal.z }
             sideDir = { x: -sideDir.x, y: -sideDir.y, z: -sideDir.z }
           }
-          // Slightly lift forward from backing surface
-          pos.x += normal.x * 0.002
-          pos.y += normal.y * 0.002
-          pos.z += normal.z * 0.002
 
-          // Rich magenta/crimson petal body -> bright luminous blush-white curled top lip!
-          const rim = smoothstep(0.68, 0.99, v)
-          const sideEdge = Math.pow(Math.abs(u), 2.2) * smoothstep(0.2, 0.9, v)
-          const coreGlow = 0.52 + 0.48 * p.whorlT
-          const sparkle = 0.85 + rng() * 0.30
+          const rim = smoothstep(0.64, 0.99, v)
+          const sideEdge = Math.pow(Math.abs(u), 2.1) * smoothstep(0.18, 0.9, v)
+          const coreGlow = 0.55 + 0.45 * p.whorlT
+          const sparkle = 0.86 + rng() * 0.30
 
-          const r = clamp((lerp(0.62, 1.0, v * 0.85) * coreGlow + rim * 0.55 + sideEdge * 0.22) * sparkle, 0, 1.0)
-          const g = clamp((lerp(0.08, 0.24, v) + rim * 0.72 + sideEdge * 0.24) * sparkle, 0, 1.0)
-          const b = clamp((lerp(0.28, 0.52, v) + rim * 0.62 + sideEdge * 0.22) * sparkle, 0, 1.0)
-          const alpha = clamp(0.72 + rim * 0.28 + rng() * 0.14, 0.55, 1.0)
+          const r = clamp((lerp(0.66, 1.0, v * 0.85) * coreGlow + rim * 0.58 + sideEdge * 0.24) * sparkle, 0, 1.0)
+          const g = clamp((lerp(0.10, 0.28, v) + rim * 0.78 + sideEdge * 0.26) * sparkle, 0, 1.0)
+          const b = clamp((lerp(0.32, 0.58, v) + rim * 0.68 + sideEdge * 0.24) * sparkle, 0, 1.0)
+          const alpha = clamp(0.76 + rim * 0.24 + rng() * 0.12, 0.58, 1.0)
+          const h = lerp(0.0085, 0.0115, rng()) * (0.92 + rim * 0.22)
 
-          // Crisp readable phrase height (tiny from far away, super clear when zoomed 4x-8x!)
-          const h = lerp(0.0085, 0.0115, rng()) * (0.9 + rim * 0.2)
-          pushInstance(pos, rightDir, sideDir, h, r, g, b, alpha, 0, p.azimuth, v, p.whorlT)
+          // Outer face phrase
+          pushInstance(
+            {
+              x: pos.x + normal.x * 0.0022,
+              y: pos.y + normal.y * 0.0022,
+              z: pos.z + normal.z * 0.0022,
+            },
+            rightDir,
+            sideDir,
+            h,
+            r,
+            g,
+            b,
+            alpha,
+            0,
+            p.azimuth,
+            v,
+            p.whorlT,
+          )
+
+          // Subtle inner-facing phrase on heart whorls (visible when orbiting overhead into open bloom!)
+          if (p.doubleFace && (row + col) % 2 === 0) {
+            pushInstance(
+              {
+                x: pos.x - normal.x * 0.0072,
+                y: pos.y - normal.y * 0.0072,
+                z: pos.z - normal.z * 0.0072,
+              },
+              rightDir,
+              { x: -sideDir.x, y: -sideDir.y, z: -sideDir.z },
+              h * 0.96,
+              clamp(r * 1.05, 0, 1),
+              clamp(g * 0.85, 0, 1),
+              clamp(b * 0.95, 0, 1),
+              alpha * 0.88,
+              0,
+              p.azimuth,
+              v,
+              p.whorlT,
+            )
+          }
         }
       }
     }
 
-    // 2) CALYX COLLAR & 5 SLENDER POINTED SEPALS (~1,020 bright mint-white instances)
+    // 2) Calyx collar & 5 slender pointed sepals
     for (let i = 0; i < 240; i++) {
       const a = (i / 240) * Math.PI * 2 + (rng() - 0.5) * 0.08
       const v = rng()
-      const rad = lerp(0.042, 0.095, v)
+      const rad = lerp(0.042, 0.10, v)
       const pos: Vec3 = {
         x: Math.cos(a) * rad,
         y: lerp(0.18, 0.245, v),
@@ -1118,10 +1322,10 @@ export class RoseWebGLEngine {
         right,
         up,
         0.011,
-        lerp(0.55, 0.96, v),
+        lerp(0.58, 0.98, v),
         1.0,
-        lerp(0.76, 0.96, v),
-        0.95,
+        lerp(0.78, 0.98, v),
+        0.96,
         1,
         a,
         v * 0.3,
@@ -1152,10 +1356,10 @@ export class RoseWebGLEngine {
           right,
           up,
           lerp(0.010, 0.0075, t),
-          lerp(0.42, 0.92, tipGlow),
+          lerp(0.45, 0.95, tipGlow),
           1.0,
-          lerp(0.68, 0.94, tipGlow),
-          0.92,
+          lerp(0.70, 0.96, tipGlow),
+          0.94,
           1,
           sAz,
           t,
@@ -1164,7 +1368,7 @@ export class RoseWebGLEngine {
       }
     }
 
-    // 3) TAPERED S-CURVED STEM (~1,800 glowing emerald-mint-white phrase instances)
+    // 3) Tapered S-curved stem
     const stemCount = 1800
     for (let i = 0; i < stemCount; i++) {
       const t = (i + rng() * 0.5) / stemCount
@@ -1174,24 +1378,22 @@ export class RoseWebGLEngine {
       const tan = evaluateStemTangent(t)
       const radial: Vec3 = { x: Math.cos(a), y: 0, z: Math.sin(a) }
       const around = normalize(cross(tan, radial))
-
       const pos: Vec3 = {
         x: c.x + radial.x * (r + 0.002),
         y: c.y,
         z: c.z + radial.z * (r + 0.002),
       }
-      // Sunlit front/left edge glows pale mint-white; shaded side stays rich emerald
       const lit = 0.5 + 0.5 * Math.sin(a + 1.0)
-      const bottomBright = smoothstep(0.68, 1.0, t) * 0.4
+      const bottomBright = smoothstep(0.66, 1.0, t) * 0.42
       pushInstance(
         pos,
         tan,
         around,
         lerp(0.0095, 0.0068, t),
-        clamp(lerp(0.08, 0.72, lit) + bottomBright, 0, 1),
-        clamp(lerp(0.58, 1.0, lit) + bottomBright * 0.4, 0, 1),
-        clamp(lerp(0.32, 0.88, lit) + bottomBright * 0.5, 0, 1),
-        0.92,
+        clamp(lerp(0.10, 0.78, lit) + bottomBright, 0, 1),
+        clamp(lerp(0.62, 1.0, lit) + bottomBright * 0.4, 0, 1),
+        clamp(lerp(0.35, 0.92, lit) + bottomBright * 0.5, 0, 1),
+        0.94,
         2,
         a,
         t,
@@ -1199,7 +1401,7 @@ export class RoseWebGLEngine {
       )
     }
 
-    // 4) 3 SINGLE ICONIC CURVED ROSE LEAVES (~2,780 curved row phrase instances)
+    // 4) 3 SINGLE iconic curved rose leaves (both faces subtly legible from all 360°!)
     for (const leaf of SINGLE_LEAF_DEFS) {
       const rows = Math.round(Math.sqrt(leaf.phraseTarget * 0.65))
       const perRow = Math.round(leaf.phraseTarget / rows)
@@ -1219,22 +1421,50 @@ export class RoseWebGLEngine {
             z: (pNext.z - pos.z) * leaf.side,
           })
           const up = normalize({ x: pUp.x - pos.x, y: pUp.y - pos.y, z: pUp.z - pos.z })
-          // Push slightly forward toward camera above leaf backing mesh
-          pos.z += 0.004
 
-          // Lush shading: bright pure mint-white upper curved crest & tip, rich emerald lower body
           const crest = smoothstep(0.15, 0.98, w)
-          const tip = smoothstep(0.55, 1.0, u)
-          const shimmer = 0.85 + rng() * 0.28
+          const tip = smoothstep(0.52, 1.0, u)
+          const shimmer = 0.86 + rng() * 0.28
           const boost = leaf.brightBoost
 
-          const cr = clamp((lerp(0.12, 0.78, crest) + tip * 0.42) * boost * shimmer, 0, 1.0)
-          const cg = clamp((lerp(0.66, 1.0, crest) + tip * 0.22) * boost * shimmer, 0, 1.0)
-          const cb = clamp((lerp(0.36, 0.88, crest) + tip * 0.34) * boost * shimmer, 0, 1.0)
-          const alpha = clamp(0.78 + crest * 0.22, 0.65, 1.0)
-
+          const cr = clamp((lerp(0.14, 0.84, crest) + tip * 0.42) * boost * shimmer, 0, 1.0)
+          const cg = clamp((lerp(0.68, 1.0, crest) + tip * 0.22) * boost * shimmer, 0, 1.0)
+          const cb = clamp((lerp(0.38, 0.92, crest) + tip * 0.34) * boost * shimmer, 0, 1.0)
+          const alpha = clamp(0.80 + crest * 0.20, 0.65, 1.0)
           const h = lerp(0.0085, 0.0115, rng()) * (leaf.len < 0.45 ? 0.88 : 1.0)
-          pushInstance(pos, right, up, h, cr, cg, cb, alpha, 3, leaf.phase, u, 0)
+
+          pushInstance(
+            { x: pos.x, y: pos.y, z: pos.z + 0.004 },
+            right,
+            up,
+            h,
+            cr,
+            cg,
+            cb,
+            alpha,
+            3,
+            leaf.phase,
+            u,
+            0,
+          )
+
+          // Rear side of single leaves so orbiting behind the rose stays equally lush!
+          if ((rw + ci) % 3 === 0) {
+            pushInstance(
+              { x: pos.x, y: pos.y, z: pos.z - 0.0095 },
+              { x: -right.x, y: right.y, z: -right.z },
+              up,
+              h,
+              cr * 0.9,
+              cg * 0.92,
+              cb * 0.9,
+              alpha * 0.85,
+              3,
+              leaf.phase,
+              u,
+              0,
+            )
+          }
         }
       }
     }
@@ -1243,14 +1473,13 @@ export class RoseWebGLEngine {
     const vao = gl.createVertexArray()!
     gl.bindVertexArray(vao)
 
-    // Base quad corners (two triangles)
     const quadVerts = new Float32Array([
       -0.5, -0.5,
-       0.5, -0.5,
-       0.5,  0.5,
+      0.5, -0.5,
+      0.5, 0.5,
       -0.5, -0.5,
-       0.5,  0.5,
-      -0.5,  0.5,
+      0.5, 0.5,
+      -0.5, 0.5,
     ])
     const quadVbo = gl.createBuffer()!
     this.buffers.push(quadVbo)
@@ -1270,71 +1499,69 @@ export class RoseWebGLEngine {
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offsetFloats * 4)
       gl.vertexAttribDivisor(loc, 1)
     }
-    bindInst(1, 3, 0) // aAnchor
-    bindInst(2, 3, 3) // aRight
-    bindInst(3, 3, 6) // aUp
-    bindInst(4, 2, 9) // aSize
-    bindInst(5, 4, 11) // aUvRect
-    bindInst(6, 4, 15) // aColor
-    bindInst(7, 4, 19) // aMeta
+    bindInst(1, 3, 0)
+    bindInst(2, 3, 3)
+    bindInst(3, 3, 6)
+    bindInst(4, 2, 9)
+    bindInst(5, 4, 11)
+    bindInst(6, 4, 15)
+    bindInst(7, 4, 19)
 
     return { vao, count: instanceData.length / 23 }
   }
 
-  /** Swirling pink-white cosmic stardust ribbon + crisp 4-point diamond stars */
+  /** True 3D orbiting glittery twirl ribbons + ambient sparkles + 4-point diamond stars */
   private buildStarsAndDust(): { vao: WebGLVertexArrayObject; count: number } {
     const rng = createRng(991177)
-    const data: number[] = [] // pos(3), color(4), props(3) = 10 floats
+    const data: number[] = [] // orb(4), color(4), props(3) = 11 floats
 
-    // Subtle S-curved stardust ribbon sweeping behind the rose (matching reference image!)
-    const dustCount = 1900
-    for (let i = 0; i < dustCount; i++) {
-      const t = i / dustCount
-      // Sweeping arc around the rose head & trailing downward-right
-      const angle = t * Math.PI * 1.95 + 0.55
-      const xBase = Math.cos(angle) * lerp(0.86, 1.35, t) * (t > 0.55 ? -0.9 : 0.72) + (t - 0.35) * 0.45
-      const yBase = lerp(0.95, -0.58, t) + Math.sin(t * Math.PI * 2.2) * 0.14
-      const spread = (rng() - 0.5) * (0.06 + 0.16 * Math.pow(rng(), 2))
-      const x = xBase + spread
-      const y = yBase + (rng() - 0.5) * 0.11
-      const z = -0.35 - rng() * 0.35
+    // Primary & secondary 3D helical glittery twirl ribbons orbiting gracefully around the rose
+    const ribbonCount = 2400
+    for (let i = 0; i < ribbonCount; i++) {
+      const t = i / ribbonCount
+      const secondStrand = i % 3 === 0
+      const baseAngle = t * Math.PI * 2 * (secondStrand ? 1.5 : 2.1) + (secondStrand ? Math.PI : 0)
+      const radius = lerp(0.62, 1.05, Math.sin(t * Math.PI)) + (rng() - 0.5) * (secondStrand ? 0.14 : 0.18)
+      const yBase = lerp(1.02, -0.92, t) + (rng() - 0.5) * 0.12
+      const speed = (secondStrand ? 0.36 : 0.28) * (0.85 + rng() * 0.3)
 
-      const pink = rng() < 0.55
-      const r = pink ? 0.96 : 0.92
-      const g = pink ? 0.68 : 0.88
-      const b = pink ? 0.88 : 1.0
-      const a = 0.20 + Math.pow(rng(), 2) * 0.65
-      const size = 1.6 + Math.pow(rng(), 3) * 3.4
-      data.push(x, y, z, r, g, b, a, size, rng() * 6.28, 0.0)
+      const roll = rng()
+      // Pearl-white, rose-pink, faint champagne-gold & soft emerald sparks
+      const r = roll < 0.45 ? 1.0 : roll < 0.78 ? 1.0 : roll < 0.90 ? 1.0 : 0.65
+      const g = roll < 0.45 ? 0.72 : roll < 0.78 ? 0.92 : roll < 0.90 ? 0.88 : 1.0
+      const b = roll < 0.45 ? 0.90 : roll < 0.78 ? 1.0 : roll < 0.90 ? 0.66 : 0.86
+      const a = 0.25 + Math.pow(rng(), 1.8) * 0.72
+      const size = 2.0 + Math.pow(rng(), 2.8) * 4.6
+
+      data.push(radius, yBase, baseAngle, speed, r, g, b, a, size, rng(), 0.0)
     }
 
-    // Crisp background micro-stars
-    for (let i = 0; i < 140; i++) {
-      const x = (rng() - 0.5) * 4.4
+    // Background floating dust specks
+    for (let i = 0; i < 160; i++) {
+      const x = (rng() - 0.5) * 4.2
       const y = (rng() - 0.5) * 2.8
-      const z = -0.55 - rng() * 0.3
-      const a = 0.25 + rng() * 0.6
-      const size = 1.8 + rng() * 2.8
-      data.push(x, y, z, 0.94, 0.92, 1.0, a, size, rng() * 6.28, 0.0)
+      const phase = rng() * Math.PI * 2
+      const speed = 0.3 + rng() * 0.5
+      data.push(x, y, phase, speed, 0.95, 0.92, 1.0, 0.28 + rng() * 0.58, 1.8 + rng() * 2.8, rng(), 1.0)
     }
 
-    // Iconic twinkling 4-point diamond stars framing the rose
+    // Orbiting twinkling 4-point diamond stars framing the rose in 3D space
     const diamondStars = [
-      { x: 0.0, y: 1.06, s: 24 },
-      { x: -0.78, y: 0.58, s: 20 },
-      { x: 0.86, y: 0.72, s: 18 },
-      { x: -0.62, y: -0.18, s: 26 },
-      { x: -0.84, y: -0.32, s: 18 },
-      { x: -0.22, y: -0.62, s: 22 },
-      { x: 0.38, y: -0.96, s: 24 },
-      { x: 0.14, y: -0.88, s: 19 },
-      { x: -0.52, y: -0.98, s: 17 },
-      { x: 0.96, y: -0.54, s: 18 },
-      { x: -1.16, y: 0.14, s: 16 },
-      { x: 1.18, y: 0.12, s: 16 },
+      { r: 0.55, y: 1.06, a: 0.4, sp: 0.14, s: 24 },
+      { r: 0.86, y: 0.64, a: 2.5, sp: 0.18, s: 22 },
+      { r: 0.92, y: 0.72, a: 5.8, sp: 0.16, s: 20 },
+      { r: 0.78, y: -0.14, a: 3.3, sp: 0.22, s: 26 },
+      { r: 0.96, y: -0.32, a: 1.1, sp: 0.17, s: 18 },
+      { r: 0.68, y: -0.60, a: 4.5, sp: 0.20, s: 22 },
+      { r: 0.84, y: -0.88, a: 0.8, sp: 0.19, s: 24 },
+      { r: 1.12, y: 0.18, a: 2.1, sp: 0.15, s: 18 },
+      { r: 1.08, y: 0.22, a: 4.9, sp: 0.16, s: 19 },
+      { r: 0.72, y: 0.90, a: 3.8, sp: 0.13, s: 17 },
+      { r: 0.62, y: -1.04, a: 2.9, sp: 0.21, s: 18 },
+      { r: 1.04, y: -0.52, a: 5.4, sp: 0.18, s: 20 },
     ]
     for (const st of diamondStars) {
-      data.push(st.x, st.y, -0.15, 0.96, 0.95, 1.0, 0.96, st.s, rng() * 6.28, 1.0)
+      data.push(st.r, st.y, st.a, st.sp, 0.98, 0.95, 1.0, 0.98, st.s, rng(), 2.0)
     }
 
     const gl = this.gl
@@ -1345,15 +1572,15 @@ export class RoseWebGLEngine {
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW)
 
-    const stride = 10 * 4
+    const stride = 11 * 4
     gl.enableVertexAttribArray(0)
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0)
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, stride, 0)
     gl.enableVertexAttribArray(1)
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 3 * 4)
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 4 * 4)
     gl.enableVertexAttribArray(2)
-    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 7 * 4)
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 8 * 4)
 
-    return { vao, count: data.length / 10 }
+    return { vao, count: data.length / 11 }
   }
 
   public resize(width: number, height: number, dpr: number): void {
@@ -1362,40 +1589,48 @@ export class RoseWebGLEngine {
     const ph = Math.max(1, Math.round(height * dpr))
     gl.canvas.width = pw
     gl.canvas.height = ph
-    gl.viewport(0, 0, pw, ph)
+
+    destroyRenderTarget(gl, this.sceneRT)
+    destroyRenderTarget(gl, this.bloomRT0)
+    destroyRenderTarget(gl, this.bloomRT1)
+
+    this.sceneRT = createRenderTarget(gl, pw, ph, true)
+    // Quarter-res bloom FBOs give a lush silky glow radius at almost zero GPU cost
+    const bw = Math.max(1, Math.round(pw * 0.32))
+    const bh = Math.max(1, Math.round(ph * 0.32))
+    this.bloomRT0 = createRenderTarget(gl, bw, bh, false)
+    this.bloomRT1 = createRenderTarget(gl, bw, bh, false)
   }
 
   public render(state: RoseViewState, width: number, height: number, dpr: number): void {
     const gl = this.gl
-    const aspect = Math.max(0.2, width / Math.max(1, height))
+    const sceneRT = this.sceneRT
+    const bloomRT0 = this.bloomRT0
+    const bloomRT1 = this.bloomRT1
+    if (!sceneRT || !bloomRT0 || !bloomRT1) return
 
+    const aspect = Math.max(0.2, width / Math.max(1, height))
+    const pw = sceneRT.width
+    const ph = sceneRT.height
+
+    // ── Pass 1: Render crisp 3D scene into offscreen sceneRT ──
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneRT.fbo)
+    gl.viewport(0, 0, pw, ph)
     gl.clearColor(0, 0, 0, 1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 
-    // 1) Cosmic velvet backdrop
+    // 1a) Cosmic violet backdrop
     gl.disable(gl.DEPTH_TEST)
     gl.depthMask(false)
     gl.blendFunc(gl.ONE, gl.ZERO)
     gl.useProgram(this.bgProg)
-    gl.bindVertexArray(this.bgVao)
-    gl.uniform2f(this.uBgRes, width * dpr, height * dpr)
+    gl.bindVertexArray(this.fullscreenVao)
+    gl.uniform2f(this.uBgRes, pw, ph)
     gl.uniform1f(this.uBgTime, state.time)
+    gl.uniform1f(this.uBgBloom, state.bloom)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    // 2) Cosmic stardust ribbon & 4-point diamond stars behind rose
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
-    gl.useProgram(this.starProg)
-    gl.bindVertexArray(this.starVao)
-    gl.uniform1f(this.uStarTime, state.time)
-    gl.uniform1f(this.uStarZoom, state.zoom)
-    gl.uniform2f(this.uStarPan, state.panX, state.panY)
-    gl.uniform1f(this.uStarYaw, state.yawOffset)
-    gl.uniform1f(this.uStarPitch, state.pitchOffset)
-    gl.uniform1f(this.uStarAspect, aspect)
-    gl.uniform1f(this.uStarDpr, dpr)
-    gl.drawArrays(gl.POINTS, 0, this.starCount)
-
-    // 3) Dark velvet sculptural backing meshes (depth-writing occludes rear petals cleanly)
+    // 1b) Dark velvet sculptural backing meshes (depth-writing occludes rear petals cleanly)
     gl.enable(gl.DEPTH_TEST)
     gl.depthMask(true)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
@@ -1410,7 +1645,7 @@ export class RoseWebGLEngine {
     gl.uniform1f(this.uBackAspect, aspect)
     gl.drawArrays(gl.TRIANGLES, 0, this.backingVertexCount)
 
-    // 4) ~22,000 crisp GPU-instanced multilingual phrase quads!
+    // 1c) Crisp GPU-instanced multilingual phrase quads
     gl.depthMask(false)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(this.phraseProg)
@@ -1427,14 +1662,77 @@ export class RoseWebGLEngine {
     gl.uniform1f(this.uPhraseAspect, aspect)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.phraseInstanceCount)
 
+    // 1d) 3D spiraling glittery twirl ribbon & 4-point diamond stars (wraps in front & behind rose!)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+    gl.useProgram(this.starProg)
+    gl.bindVertexArray(this.starVao)
+    gl.uniform1f(this.uStarTime, state.time)
+    gl.uniform1f(this.uStarZoom, state.zoom)
+    gl.uniform2f(this.uStarPan, state.panX, state.panY)
+    gl.uniform1f(this.uStarYaw, state.yawOffset)
+    gl.uniform1f(this.uStarPitch, state.pitchOffset)
+    gl.uniform1f(this.uStarAspect, aspect)
+    gl.uniform1f(this.uStarDpr, dpr)
+    gl.uniform1f(this.uStarBloom, state.bloom)
+    gl.drawArrays(gl.POINTS, 0, this.starCount)
+
+    // ── Pass 2: Extract luminous highlights into bloomRT0 ──
+    gl.disable(gl.DEPTH_TEST)
+    gl.depthMask(false)
+    gl.blendFunc(gl.ONE, gl.ZERO)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomRT0.fbo)
+    gl.viewport(0, 0, bloomRT0.width, bloomRT0.height)
+    gl.useProgram(this.brightProg)
+    gl.bindVertexArray(this.fullscreenVao)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, sceneRT.tex)
+    gl.uniform1i(this.uBrightScene, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    // ── Pass 3: Two-iteration separable Gaussian blur for silky wide glow ──
+    gl.useProgram(this.blurProg)
+    for (let pass = 0; pass < 2; pass++) {
+      // Horizontal
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomRT1.fbo)
+      gl.bindTexture(gl.TEXTURE_2D, bloomRT0.tex)
+      gl.uniform1i(this.uBlurTex, 0)
+      gl.uniform2f(this.uBlurDir, (1.15 + pass * 0.9) / bloomRT0.width, 0)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      // Vertical
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomRT0.fbo)
+      gl.bindTexture(gl.TEXTURE_2D, bloomRT1.tex)
+      gl.uniform1i(this.uBlurTex, 0)
+      gl.uniform2f(this.uBlurDir, 0, (1.15 + pass * 0.9) / bloomRT0.height)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+
+    // ── Pass 4: Composite crisp scene + glowing bloom onto screen ──
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, pw, ph)
+    gl.useProgram(this.compositeProg)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, sceneRT.tex)
+    gl.uniform1i(this.uCompScene, 0)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, bloomRT0.tex)
+    gl.uniform1i(this.uCompBloom, 1)
+    gl.uniform1f(this.uCompTime, state.time)
+    // Dial glow slightly gentler at extreme zoom so tiny phrases remain ultra crisp
+    const bloomStrength = lerp(0.95, 0.42, smoothstep(1.8, 5.5, state.zoom))
+    gl.uniform1f(this.uCompStrength, bloomStrength)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+
     gl.depthMask(true)
   }
 
   public dispose(): void {
     const gl = this.gl
+    destroyRenderTarget(gl, this.sceneRT)
+    destroyRenderTarget(gl, this.bloomRT0)
+    destroyRenderTarget(gl, this.bloomRT1)
     for (const b of this.buffers) gl.deleteBuffer(b)
     this.buffers = []
-    gl.deleteVertexArray(this.bgVao)
+    gl.deleteVertexArray(this.fullscreenVao)
     gl.deleteVertexArray(this.backingVao)
     gl.deleteVertexArray(this.phraseVao)
     gl.deleteVertexArray(this.starVao)
@@ -1443,5 +1741,8 @@ export class RoseWebGLEngine {
     gl.deleteProgram(this.backingProg)
     gl.deleteProgram(this.phraseProg)
     gl.deleteProgram(this.starProg)
+    gl.deleteProgram(this.brightProg)
+    gl.deleteProgram(this.blurProg)
+    gl.deleteProgram(this.compositeProg)
   }
 }
